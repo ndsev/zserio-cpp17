@@ -235,3 +235,7 @@ each Zserio core release which changes the major or minor version needs a matchi
 The CI builds and tests the C++17 generator against the newest Zserio core release and fails if this release
 would not load the generator. To build against a different Zserio core release locally, set the
 `ZSERIO_CORE_VERSION` environment variable, e.g. `ZSERIO_CORE_VERSION=2.19.0 scripts/build.sh cpp zserio`.
+
+## Security
+
+Found a vulnerability? Please report it privately as described in the [Security Policy](SECURITY.md).
