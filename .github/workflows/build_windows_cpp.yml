@@ -60,9 +60,14 @@ jobs:
       shell: bash
       run: |
         choco install wget
-        choco install doxygen.portable
         choco install graphviz
         choco install zip
+
+        # doxygen.portable from Chocolatey fails now and then with a checksum error
+        wget -P "${RUNNER_WORKSPACE}" \
+            https://github.com/doxygen/doxygen/releases/download/Release_1_17_0/doxygen-1.17.0.windows.x64.bin.zip
+        unzip "${RUNNER_WORKSPACE}/doxygen-1.17.0.windows.x64.bin.zip" -d "${RUNNER_WORKSPACE}/doxygen"
+        echo "${RUNNER_WORKSPACE}/doxygen" >> "${GITHUB_PATH}"
 
     - name: Install mingw ${{matrix.mingw-version}} compiler
       shell: bash
