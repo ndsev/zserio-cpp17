@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       quick:
-        description: "Run only one MSVC job for the quick check of a manual run, see build_windows.yml"
+        description: "Run only the quick check's MSVC job and steps, see build_windows.yml"
         type: boolean
         default: false
 
@@ -19,6 +19,13 @@ jobs:
         # mingw 9.4.0 is left out as it fires -Werror=conversion on IntWrapper default template argument
         #
         # the quick check runs only the MSVC v143 Release job
+        #
+        # the quick check splits the variants between Windows and Linux so that each runs once and both
+        # finish in about 30 minutes:
+        # - Windows (MSVC) runs all test suites with the standard allocator and the custom and performance
+        #   tests: local work happens on Linux, MSVC is what breaks unseen
+        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the shared-library build and the build
+        #   without RTTI, see build_linux_cpp.yml
         include: ${{ fromJSON(inputs.quick && '[
             {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Release"}
           ]' || '[
@@ -130,7 +137,10 @@ jobs:
       run: |
         scripts/test.sh cpp-${PACKAGE}
 
+    # the quick check runs the allocator passes, the shared-library build and the build without RTTI on
+    # Linux only
     - name: Run Zserio integration tests with extra arguments
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         export ZSERIO_EXTRA_ARGS="-setCppAllocator pmr -withTypeInfoCode -withParsingInfoCode"
@@ -150,12 +160,14 @@ jobs:
               -f test/data/others/gif/data/1pix.gif -c READ -c WRITE -c READ_WRITE
 
     - name: Download Zserio bundle artifact
+      if: ${{ !inputs.quick }}
       uses: actions/download-artifact@v4
       with:
         name: zserio-java8
         path: tmp_shared/distr
 
     - name: Build Zserio shared lib & disabled sqlite test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         if [[ "${{matrix.mingw-version}}" != "" ]] ; then
@@ -169,6 +181,7 @@ jobs:
         scripts/test.sh -p cpp-${PACKAGE} -o tmp_shared -i others/gif
 
     - name: Build Zserio without RTTI
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         export CMAKE_EXTRA_ARGS="-DRTTI_ENABLED=OFF"
