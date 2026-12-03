@@ -8,6 +8,12 @@ on:
   # a manual run is a full run, with "quick" it is the quick check: the extension built once and one C++ job,
   # start it by "Run workflow" in the Actions tab with "quick" ticked or by
   # gh workflow run build_linux.yml --ref <branch> -f quick=true
+  #
+  # a pull request and a push to a *-ci branch run the quick check as well, a push to master or release/** runs
+  # the full matrix; which variant of the quick check runs on Linux and which on Windows is in the C++ workflows
+  #
+  # the "quick" of both jobs below says this; inputs.quick is set by a manual run only, a push to release/foo-ci
+  # matches both release/** and *-ci and is a full run
   workflow_dispatch:
     inputs:
       quick:
@@ -19,10 +25,14 @@ jobs:
   extension:
     uses: "./.github/workflows/build_linux_extension.yml"
     with:
-      quick: ${{ inputs.quick == true }}
+      quick: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
+                 (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
+                  !startsWith(github.ref, 'refs/heads/release/')) }}
 
   cpp:
     needs: [extension]
     uses: "./.github/workflows/build_linux_cpp.yml"
     with:
-      quick: ${{ inputs.quick == true }}
+      quick: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
+                 (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
+                  !startsWith(github.ref, 'refs/heads/release/')) }}
