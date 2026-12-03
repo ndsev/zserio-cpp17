@@ -5,12 +5,24 @@ on:
     branches: [ master, 'release/**', '*-ci' ]
   pull_request:
     branches: [ master, 'release/**', '*-ci' ]
+  # a manual run is a full run, with "quick" it is the quick check: the extension built once and one MSVC C++ job,
+  # start it by "Run workflow" in the Actions tab with "quick" ticked or by
+  # gh workflow run build_windows.yml --ref <branch> -f quick=true
   workflow_dispatch:
+    inputs:
+      quick:
+        description: "Quick check: the extension built once and one MSVC C++ job instead of the full run"
+        type: boolean
+        default: false
 
 jobs:
   extension:
     uses: "./.github/workflows/build_windows_extension.yml"
+    with:
+      quick: ${{ inputs.quick == true }}
 
   cpp:
     needs: [extension]
     uses: "./.github/workflows/build_windows_cpp.yml"
+    with:
+      quick: ${{ inputs.quick == true }}

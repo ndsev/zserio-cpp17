@@ -2,24 +2,31 @@ name: Windows C++17
 
 on:
   workflow_call:
+    inputs:
+      quick:
+        description: "Run only one MSVC job for the quick check of a manual run, see build_windows.yml"
+        type: boolean
+        default: false
 
 jobs:
   cpp:
     strategy:
       fail-fast: false
       matrix:
-        include:
         # use v143 as v142 leads to a freeze in VariantTest/visit in Debug
         # msvc bug https://developercommunity.visualstudio.com/t/runtime-stack-corruption-using-stdvisit/346200
-        - { os: "windows-2022", msvc-toolset: "v143", cxx-standard: "17", build-type: "Release" }
-        - { os: "windows-2022", msvc-toolset: "v143", cxx-standard: "17", build-type: "Debug" }
-
-        # fires -Werror=conversion on IntWrapper default template argument
-        #- { os: "windows-2022", mingw-version: "9.4.0", cxx-standard: "17", build-type: "Release" }
-        #- { os: "windows-2022", mingw-version: "9.4.0", cxx-standard: "17", build-type: "Debug" }
-
-        - { os: "windows-2022", mingw-version: "11.2.0", cxx-standard: "17", build-type: "Release" }
-        - { os: "windows-2022", mingw-version: "11.2.0", cxx-standard: "17", build-type: "Debug" }
+        #
+        # mingw 9.4.0 is left out as it fires -Werror=conversion on IntWrapper default template argument
+        #
+        # the quick check runs only the MSVC v143 Release job
+        include: ${{ fromJSON(inputs.quick && '[
+            {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Release"}
+          ]' || '[
+            {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Release"},
+            {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Debug"},
+            {"os":"windows-2022","mingw-version":"11.2.0","cxx-standard":"17","build-type":"Release"},
+            {"os":"windows-2022","mingw-version":"11.2.0","cxx-standard":"17","build-type":"Debug"}
+          ]') }}
 
     runs-on: ${{matrix.os}}
     name: "\
