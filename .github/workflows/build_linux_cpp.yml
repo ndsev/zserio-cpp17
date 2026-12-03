@@ -18,11 +18,11 @@ jobs:
         #
         # the quick check splits the variants between Linux and Windows so that each runs once and both
         # finish in about 30 minutes:
-        # - Windows (MSVC) runs all test suites with the standard allocator and the custom and performance
-        #   tests: local work happens on Linux, MSVC is what breaks unseen
-        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the shared-library build and the build
-        #   without RTTI; the allocator passes run only the suites where the allocator matters, see
-        #   QUICK_ALLOCATOR_SUITES below
+        # - Windows (MSVC) runs all test suites with the standard allocator: local work happens on Linux, MSVC
+        #   is what breaks unseen; compiling the runtime and the suites takes about 22 minutes on its 4 cores
+        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the custom and the performance test, the
+        #   shared-library build and the build without RTTI; the allocator passes run only the suites where
+        #   the allocator matters, see QUICK_ALLOCATOR_SUITES below
         include: ${{ fromJSON(inputs.quick && '[
             {"os":"ubuntu-22.04","platform":"64","gcc-version":"11","cxx-standard":"17","build-type":"Release"}
           ]' || '[
@@ -184,14 +184,11 @@ jobs:
         export ZSERIO_EXTRA_ARGS="-setCppAllocator ppmr -withTypeInfoCode -withParsingInfoCode"
         scripts/test.sh -p ${ALLOCATOR_SUITE_ARGS} cpp-${PACKAGE}
 
-    # the quick check runs the custom and the performance test on Windows only
     - name: Run Zserio custom integration test
-      if: ${{ !inputs.quick }}
       run: |
         scripts/test_zs.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs
 
     - name: Run Zserio performance test
-      if: ${{ !inputs.quick }}
       run: |
         scripts/test_perf.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs -b gif.GifFile \
               -f test/data/others/gif/data/1pix.gif -c READ -c WRITE -c READ_WRITE

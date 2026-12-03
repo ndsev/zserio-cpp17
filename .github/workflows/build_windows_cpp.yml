@@ -22,10 +22,10 @@ jobs:
         #
         # the quick check splits the variants between Windows and Linux so that each runs once and both
         # finish in about 30 minutes:
-        # - Windows (MSVC) runs all test suites with the standard allocator and the custom and performance
-        #   tests: local work happens on Linux, MSVC is what breaks unseen
-        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the shared-library build and the build
-        #   without RTTI, see build_linux_cpp.yml
+        # - Windows (MSVC) runs all test suites with the standard allocator: local work happens on Linux, MSVC
+        #   is what breaks unseen; compiling the runtime and the suites takes about 22 minutes on its 4 cores
+        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the custom and the performance test, the
+        #   shared-library build and the build without RTTI, see build_linux_cpp.yml
         include: ${{ fromJSON(inputs.quick && '[
             {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Release"}
           ]' || '[
@@ -137,8 +137,6 @@ jobs:
       run: |
         scripts/test.sh cpp-${PACKAGE}
 
-    # the quick check runs the allocator passes, the shared-library build and the build without RTTI on
-    # Linux only
     - name: Run Zserio integration tests with extra arguments
       if: ${{ !inputs.quick }}
       shell: bash
@@ -148,12 +146,16 @@ jobs:
         export ZSERIO_EXTRA_ARGS="-setCppAllocator ppmr -withTypeInfoCode -withParsingInfoCode"
         scripts/test.sh -p cpp-${PACKAGE}
 
+    # the quick check runs the custom and the performance test, the allocator passes, the shared-library build
+    # and the build without RTTI on Linux only
     - name: Run Zserio custom integration test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         scripts/test_zs.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs
 
     - name: Run Zserio performance test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         scripts/test_perf.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs -b gif.GifFile \
