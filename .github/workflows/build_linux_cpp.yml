@@ -2,25 +2,35 @@ name: Linux C++17
 
 on:
   workflow_call:
+    inputs:
+      quick:
+        description: "Run only one job for the quick check of a manual run, see build_linux.yml"
+        type: boolean
+        default: false
 
 jobs:
   cpp:
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - { os: "ubuntu-22.04", platform: "64", gcc-version: "11", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-22.04", platform: "64", gcc-version: "11", cxx-standard: "17", build-type: "Debug" }
-        - { os: "ubuntu-22.04", platform: "32", gcc-version: "11", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-22.04", platform: "32", gcc-version: "11", cxx-standard: "17", build-type: "Debug" }
-        - { os: "ubuntu-22.04", platform: "64", clang-version: "14", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-22.04", platform: "64", clang-version: "14", cxx-standard: "17", build-type: "Debug" }
-        - { os: "ubuntu-22.04", platform: "32", clang-version: "14", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-22.04", platform: "32", clang-version: "14", cxx-standard: "17", build-type: "Debug" }
-        - { os: "ubuntu-24.04", platform: "64", clang-version: "18", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-24.04", platform: "64", clang-version: "18", cxx-standard: "17", build-type: "Debug" }
-        - { os: "ubuntu-24.04", platform: "32", clang-version: "18", cxx-standard: "17", build-type: "Release" }
-        - { os: "ubuntu-24.04", platform: "32", clang-version: "18", cxx-standard: "17", build-type: "Debug" }
+        # the quick check runs only the gcc 11 64-bit Release job: the Release jobs skip sanitizers, clang-tidy
+        # and coverage of the Debug jobs
+        include: ${{ fromJSON(inputs.quick && '[
+            {"os":"ubuntu-22.04","platform":"64","gcc-version":"11","cxx-standard":"17","build-type":"Release"}
+          ]' || '[
+            {"os":"ubuntu-22.04","platform":"64","gcc-version":"11","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-22.04","platform":"64","gcc-version":"11","cxx-standard":"17","build-type":"Debug"},
+            {"os":"ubuntu-22.04","platform":"32","gcc-version":"11","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-22.04","platform":"32","gcc-version":"11","cxx-standard":"17","build-type":"Debug"},
+            {"os":"ubuntu-22.04","platform":"64","clang-version":"14","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-22.04","platform":"64","clang-version":"14","cxx-standard":"17","build-type":"Debug"},
+            {"os":"ubuntu-22.04","platform":"32","clang-version":"14","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-22.04","platform":"32","clang-version":"14","cxx-standard":"17","build-type":"Debug"},
+            {"os":"ubuntu-24.04","platform":"64","clang-version":"18","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-24.04","platform":"64","clang-version":"18","cxx-standard":"17","build-type":"Debug"},
+            {"os":"ubuntu-24.04","platform":"32","clang-version":"18","cxx-standard":"17","build-type":"Release"},
+            {"os":"ubuntu-24.04","platform":"32","clang-version":"18","cxx-standard":"17","build-type":"Debug"}
+          ]') }}
 
     runs-on: ${{matrix.os}}
     name: "\
