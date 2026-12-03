@@ -164,6 +164,29 @@ jobs:
           cxx${{matrix.cxx-standard}}-${{matrix.build-type}}"
         path: build/runtime_lib/**/runtime/*.a
 
+    # the quick check starts this job together with the extension job, see build_linux.yml: nothing before
+    # this step needs the Zserio bundle, so wait for it here
+    - name: Wait for the Zserio bundle artifact
+      if: ${{ inputs.quick }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        RUN_API="repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+        for _ in $(seq 1 120) ; do
+          if [[ $(gh api "${RUN_API}/artifacts?name=zserio-java8" --jq ".total_count") -gt 0 ]] ; then
+            exit 0
+          fi
+          FAILED_EXTENSION_JOBS=$(gh api "${RUN_API}/jobs" --jq '[.jobs[] | select((.name | startswith("extension")) and
+              (.conclusion == "failure" or .conclusion == "cancelled"))] | length')
+          if [[ ${FAILED_EXTENSION_JOBS} -gt 0 ]] ; then
+            echo "The extension job failed, there is no Zserio bundle to test with."
+            exit 1
+          fi
+          sleep 10
+        done
+        echo "No Zserio bundle after 20 minutes."
+        exit 1
+
     - name: Download Zserio bundle artifact
       uses: actions/download-artifact@v4
       with:

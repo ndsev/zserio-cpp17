@@ -12,8 +12,9 @@ on:
   # a pull request and a push to a *-ci branch run the quick check as well, a push to master or release/** runs
   # the full matrix; which variant of the quick check runs on Linux and which on Windows is in the C++ workflows
   #
-  # the "quick" of both jobs below says this; inputs.quick is set by a manual run only, a push to release/foo-ci
-  # matches both release/** and *-ci and is a full run
+  # the "quick" of the extension job and the "if" of the two C++ jobs below say this; inputs.quick is set by a
+  # manual run only, a push to release/foo-ci matches both release/** and endsWith(github.ref, '-ci') and is a
+  # full run
   workflow_dispatch:
     inputs:
       quick:
@@ -29,10 +30,25 @@ jobs:
                  (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
                   !startsWith(github.ref, 'refs/heads/release/')) }}
 
+  # the full run starts its C++ jobs once all extension jobs are done
   cpp:
     needs: [extension]
+    if: ${{ !(inputs.quick == true || github.event_name == 'pull_request' ||
+          (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
+           !startsWith(github.ref, 'refs/heads/release/'))) }}
     uses: "./.github/workflows/build_windows_cpp.yml"
     with:
-      quick: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
-                 (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
-                  !startsWith(github.ref, 'refs/heads/release/')) }}
+      quick: false
+
+  # the quick check starts its C++ job together with the extension job, the C++ job waits for the Zserio
+  # bundle only where it needs it, see "Wait for the Zserio bundle artifact" in build_windows_cpp.yml
+  cpp-quick:
+    if: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
+          (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
+           !startsWith(github.ref, 'refs/heads/release/')) }}
+    permissions:
+      actions: read # the wait for the Zserio bundle reads this run's artifacts and jobs
+      contents: read
+    uses: "./.github/workflows/build_windows_cpp.yml"
+    with:
+      quick: true
