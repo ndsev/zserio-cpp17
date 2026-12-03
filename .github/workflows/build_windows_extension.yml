@@ -2,17 +2,27 @@ name: Windows extension
 
 on:
   workflow_call:
+    inputs:
+      quick:
+        description: "Build only with Java 8 for the quick check of a manual run, see build_windows.yml"
+        type: boolean
+        default: false
 
 jobs:
   extension:
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - { os: "windows-2022", java-version: "8" }
-        - { os: "windows-2022", java-version: "11" }
-        - { os: "windows-2022", java-version: "17" }
-        - { os: "windows-2022", java-version: "21" }
+        # the quick check builds only with Java 8: the oldest supported version, and the C++ jobs use the
+        # Zserio bundle of this job (zserio-java8)
+        include: ${{ fromJSON(inputs.quick && '[
+            {"os":"windows-2022","java-version":"8"}
+          ]' || '[
+            {"os":"windows-2022","java-version":"8"},
+            {"os":"windows-2022","java-version":"11"},
+            {"os":"windows-2022","java-version":"17"},
+            {"os":"windows-2022","java-version":"21"}
+          ]') }}
 
     runs-on: ${{matrix.os}}
     name: ${{matrix.os}}-java${{matrix.java-version}}
