@@ -69,7 +69,7 @@ public:
          * \param readBuffer Span to the buffer to read.
          * \param readBufferBitSize Size of the buffer in bits.
          * \param maxArrayPrealloc Maximum initial array allocation in bytes.
-         * \param readLimits Limits which bound the memory created while reading.
+         * \param readLimits Limits which bound the memory created and the depth read while reading.
          */
         explicit ReaderContext(Span<const uint8_t> readBuffer, size_t readBufferBitSize,
                 size_t maxArrayPrealloc, const ReadLimits& readLimits = ReadLimits());
@@ -103,6 +103,9 @@ public:
 
         const uint64_t memoryLimit; /**< Memory limit in bytes for all arrays read by this reader. */
         uint64_t memoryUsed; /**< Memory in bytes charged against the memory limit so far. */
+
+        const uint64_t maxDepth; /**< Maximum nesting depth of recursive types. */
+        uint64_t depth; /**< Current nesting depth of recursive types. */
     };
 
     /**
@@ -111,7 +114,7 @@ public:
      * \param buffer Pointer to the buffer to read.
      * \param bufferByteSize Size of the buffer in bytes.
      * \param maxArrayPrealloc Maximum preallocation for arrays.
-     * \param readLimits Limits which bound the memory created while reading.
+     * \param readLimits Limits which bound the memory created and the depth read while reading.
      */
     explicit BitStreamReader(const uint8_t* buffer, size_t bufferByteSize,
             ArrayPreallocation maxArrayPrealloc = {}, const ReadLimits& readLimits = ReadLimits());
@@ -121,7 +124,7 @@ public:
      *
      * \param buffer Buffer to read.
      * \param maxArrayPrealloc Maximum preallocation for arrays.
-     * \param readLimits Limits which bound the memory created while reading.
+     * \param readLimits Limits which bound the memory created and the depth read while reading.
      */
     explicit BitStreamReader(Span<const uint8_t> buffer, ArrayPreallocation maxArrayPrealloc = {},
             const ReadLimits& readLimits = ReadLimits());
@@ -132,7 +135,7 @@ public:
      * \param buffer Buffer to read.
      * \param bufferBitSize Size of the buffer in bits.
      * \param maxArrayPrealloc Maximum preallocation for arrays.
-     * \param readLimits Limits which bound the memory created while reading.
+     * \param readLimits Limits which bound the memory created and the depth read while reading.
      */
     explicit BitStreamReader(Span<const uint8_t> buffer, size_t bufferBitSize,
             ArrayPreallocation maxArrayPrealloc = {}, const ReadLimits& readLimits = ReadLimits());
@@ -143,7 +146,7 @@ public:
      * \param buffer Pointer to buffer to read.
      * \param bufferBitSize Size of the buffer in bits.
      * \param maxArrayPrealloc Maximum preallocation for arrays.
-     * \param readLimits Limits which bound the memory created while reading.
+     * \param readLimits Limits which bound the memory created and the depth read while reading.
      */
     explicit BitStreamReader(const uint8_t* buffer, size_t bufferBitSize, BitsTag,
             ArrayPreallocation maxArrayPrealloc = {}, const ReadLimits& readLimits = ReadLimits());
@@ -153,7 +156,7 @@ public:
      *
      * \param bitBuffer Bit buffer to read from.
      * \param maxArrayPrealloc Maximum preallocation for arrays.
-     * \param readLimits Limits which bound the memory created while reading.
+     * \param readLimits Limits which bound the memory created and the depth read while reading.
      */
     template <typename ALLOC>
     explicit BitStreamReader(const BasicBitBuffer<ALLOC>& bitBuffer, ArrayPreallocation maxArrayPrealloc = {},
@@ -488,7 +491,54 @@ public:
      */
     void chargeArrayMemory(size_t numElements, size_t elementSize);
 
+    /**
+     * Gets the maximum nesting depth of recursive types.
+     *
+     * \return Maximum depth, ReadLimits::UNLIMITED when the limit is switched off.
+     */
+    uint64_t getMaxDepth() const
+    {
+        return m_context.maxDepth;
+    }
+
+    /**
+     * Gets the current nesting depth of recursive types.
+     *
+     * \return Number of nesting levels entered and not yet left.
+     */
+    uint64_t getDepth() const
+    {
+        return m_context.depth;
+    }
+
+    /**
+     * Enters one nesting level of a recursive type.
+     *
+     * Called when the read of a recursive field starts. Each call must be paired with leaveRecursiveRead()
+     * when the read ends, use detail::ReadDepthGuard for that.
+     *
+     * \throw CppRuntimeException When the nesting depth would exceed the maximum depth.
+     */
+    void enterRecursiveRead()
+    {
+        if (m_context.depth >= m_context.maxDepth)
+        {
+            throwDepthLimitExceeded();
+        }
+        ++m_context.depth;
+    }
+
+    /**
+     * Leaves one nesting level of a recursive type.
+     */
+    void leaveRecursiveRead()
+    {
+        --m_context.depth;
+    }
+
 private:
+    [[noreturn]] static void throwDepthLimitExceeded();
+
     uint8_t readByte();
 
     ReaderContext m_context;
@@ -496,6 +546,53 @@ private:
 
 namespace detail
 {
+
+/**
+ * Guard which enters one nesting level of a recursive type for its lifetime.
+ *
+ * Generated code creates it as the first statement of the read of a recursive field. The level is left
+ * when the guard goes out of scope, also by an exception.
+ */
+class ReadDepthGuard
+{
+public:
+    /**
+     * Constructor enters one nesting level.
+     *
+     * \param reader Reader which counts the nesting depth.
+     *
+     * \throw CppRuntimeException When the nesting depth would exceed the maximum depth.
+     */
+    explicit ReadDepthGuard(BitStreamReader& reader) :
+            m_reader(reader)
+    {
+        m_reader.enterRecursiveRead();
+    }
+
+    /**
+     * Destructor leaves the nesting level.
+     */
+    ~ReadDepthGuard()
+    {
+        m_reader.leaveRecursiveRead();
+    }
+
+    /**
+     * Copying and moving is disallowed!
+     * \{
+     */
+    ReadDepthGuard(const ReadDepthGuard&) = delete;
+    ReadDepthGuard& operator=(const ReadDepthGuard&) = delete;
+
+    ReadDepthGuard(ReadDepthGuard&&) = delete;
+    ReadDepthGuard& operator=(ReadDepthGuard&&) = delete;
+    /**
+     * \}
+     */
+
+private:
+    BitStreamReader& m_reader;
+};
 
 inline void read(BitStreamReader& reader, Bool& value)
 {
