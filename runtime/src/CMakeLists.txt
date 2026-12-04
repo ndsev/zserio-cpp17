@@ -85,6 +85,8 @@ set(ZSERIO_CPP17_RUNTIME_LIB_SRCS
     zserio/BuiltInOperators.h
     zserio/Bytes.cpp
     zserio/Bytes.h
+    zserio/CheckedDivision.cpp
+    zserio/CheckedDivision.h
     zserio/ChoiceCaseException.cpp
     zserio/ChoiceCaseException.h
     zserio/ChoiceTag.h
