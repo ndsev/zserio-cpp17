@@ -214,7 +214,7 @@ to choose a suitable limit for your application!
 
 ### Read Limits
 
-Each reader limits the memory that reading can create. Before the first element of a packed array is read,
+Each reader limits the memory that reading can create. Before the first element of any array is read,
 the reader charges the number of elements multiplied by the size of one element in memory against its memory
 limit. A read which would exceed the limit throws `zserio::CppRuntimeException` with the message
 "BitStreamReader: Memory limit exceeded while reading an array!".
