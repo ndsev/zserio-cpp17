@@ -2,10 +2,13 @@
 
 #include "gtest/gtest.h"
 #include "test_utils/TestUtility.h"
+#include "with_type_info_code/RecursiveChoice.h"
 #include "with_type_info_code/SimplePubsub.h"
 #include "with_type_info_code/SimpleService.h"
 #include "with_type_info_code/SqlDatabase.h"
+#include "zserio/CppRuntimeException.h"
 #include "zserio/RebindAlloc.h"
+#include "zserio/SerializeUtil.h"
 
 #include "WithTypeInfoCodeCreator.h"
 
@@ -1733,6 +1736,38 @@ TEST_F(WithTypeInfoCodeTest, writeReadFileWithoutOptionals)
     const bool createOptionals = false;
     fillWithTypeInfoCode(data, createOptionals);
     test_utils::writeReadFileTest("arguments/with_type_info_code/with_type_info_code.blob", data);
+}
+
+TEST_F(WithTypeInfoCodeTest, readRecursiveChoiceMaxDepth)
+{
+    // RecursiveChoice(true, true) holds an array of RecursiveChoice(true, false), which holds an array of
+    // RecursiveChoice(false, false): each of the two arrays is one level
+    RecursiveChoice leaf;
+    leaf.emplace<RecursiveChoice::Tag::fieldU32>(13);
+    RecursiveChoice middle;
+    middle.emplace<RecursiveChoice::Tag::recursive>().push_back(leaf);
+    RecursiveChoice data;
+    data.emplace<RecursiveChoice::Tag::recursive>().push_back(middle);
+    const zserio::Bool param1 = true;
+    const zserio::Bool param2 = true;
+    const zserio::BitBuffer bitBuffer = zserio::serialize(data, param1, param2);
+
+    zserio::ReadLimits readLimits;
+    readLimits.setMaxDepth(2);
+    RecursiveChoice readData;
+    zserio::deserialize(bitBuffer, readLimits, readData, param1, param2);
+    ASSERT_EQ(data, readData);
+
+    readLimits.setMaxDepth(1);
+    try
+    {
+        zserio::deserialize(bitBuffer, readLimits, readData, param1, param2);
+        FAIL() << "Expected CppRuntimeException!";
+    }
+    catch (const zserio::CppRuntimeException& exception)
+    {
+        ASSERT_STREQ("BitStreamReader: Depth limit exceeded while reading a recursive type!", exception.what());
+    }
 }
 
 } // namespace with_type_info_code
