@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       quick:
-        description: "Run only one MSVC job for the quick check of a manual run, see build_windows.yml"
+        description: "Run only the quick check's MSVC job and steps, see build_windows.yml"
         type: boolean
         default: false
 
@@ -19,6 +19,13 @@ jobs:
         # mingw 9.4.0 is left out as it fires -Werror=conversion on IntWrapper default template argument
         #
         # the quick check runs only the MSVC v143 Release job
+        #
+        # the quick check splits the variants between Windows and Linux so that each runs once and both
+        # finish in about 30 minutes:
+        # - Windows (MSVC) runs all test suites with the standard allocator: local work happens on Linux, MSVC
+        #   is what breaks unseen; compiling the runtime and the suites takes about 22 minutes on its 4 cores
+        # - Linux (gcc) runs the pmr and the ppmr allocator pass, the custom and the performance test, the
+        #   shared-library build and the build without RTTI, see build_linux_cpp.yml
         include: ${{ fromJSON(inputs.quick && '[
             {"os":"windows-2022","msvc-toolset":"v143","cxx-standard":"17","build-type":"Release"}
           ]' || '[
@@ -119,6 +126,30 @@ jobs:
           build/runtime_lib/**/runtime/**/*.a
           build/runtime_lib/**/runtime/**/*.lib
 
+    # the quick check starts this job together with the extension job, see build_windows.yml: nothing before
+    # this step needs the Zserio bundle, so wait for it here
+    - name: Wait for the Zserio bundle artifact
+      if: ${{ inputs.quick }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        RUN_API="repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+        for _ in $(seq 1 120) ; do
+          if [[ $(gh api "${RUN_API}/artifacts?name=zserio-java8" --jq ".total_count") -gt 0 ]] ; then
+            exit 0
+          fi
+          FAILED_EXTENSION_JOBS=$(gh api "${RUN_API}/jobs" --jq '[.jobs[] | select((.name | startswith("extension")) and
+              (.conclusion == "failure" or .conclusion == "cancelled"))] | length')
+          if [[ ${FAILED_EXTENSION_JOBS} -gt 0 ]] ; then
+            echo "The extension job failed, there is no Zserio bundle to test with."
+            exit 1
+          fi
+          sleep 10
+        done
+        echo "No Zserio bundle after 20 minutes."
+        exit 1
+
     - name: Download Zserio bundle artifact
       uses: actions/download-artifact@v4
       with:
@@ -131,6 +162,7 @@ jobs:
         scripts/test.sh cpp-${PACKAGE}
 
     - name: Run Zserio integration tests with extra arguments
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         export ZSERIO_EXTRA_ARGS="-setCppAllocator pmr -withTypeInfoCode -withParsingInfoCode"
@@ -138,24 +170,30 @@ jobs:
         export ZSERIO_EXTRA_ARGS="-setCppAllocator ppmr -withTypeInfoCode -withParsingInfoCode"
         scripts/test.sh -p cpp-${PACKAGE}
 
+    # the quick check runs the custom and the performance test, the allocator passes, the shared-library build
+    # and the build without RTTI on Linux only
     - name: Run Zserio custom integration test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         scripts/test_zs.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs
 
     - name: Run Zserio performance test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         scripts/test_perf.sh cpp-${PACKAGE} -d test/data/others/gif/zs -s gif.zs -b gif.GifFile \
               -f test/data/others/gif/data/1pix.gif -c READ -c WRITE -c READ_WRITE
 
     - name: Download Zserio bundle artifact
+      if: ${{ !inputs.quick }}
       uses: actions/download-artifact@v4
       with:
         name: zserio-java8
         path: tmp_shared/distr
 
     - name: Build Zserio shared lib & disabled sqlite test
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         if [[ "${{matrix.mingw-version}}" != "" ]] ; then
@@ -169,6 +207,7 @@ jobs:
         scripts/test.sh -p cpp-${PACKAGE} -o tmp_shared -i others/gif
 
     - name: Build Zserio without RTTI
+      if: ${{ !inputs.quick }}
       shell: bash
       run: |
         export CMAKE_EXTRA_ARGS="-DRTTI_ENABLED=OFF"
