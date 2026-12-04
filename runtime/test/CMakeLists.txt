@@ -220,6 +220,7 @@ set(ZSERIO_CPP17_RUNTIME_TEST_SRCS
     zserio/BitStreamWriterTest.cpp
     zserio/BuiltInOperatorsTest.cpp
     zserio/BytesTest.cpp
+    zserio/CheckedDivisionTest.cpp
     zserio/ChoiceCaseExceptionTest.cpp
     zserio/CppRuntimeExceptionTest.cpp
     zserio/CppRuntimeVersionTest.cpp

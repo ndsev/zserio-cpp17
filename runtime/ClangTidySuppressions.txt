@@ -7,6 +7,10 @@ bugprone-signed-char-misuse:src/zserio/DeltaContext.h:205
 bugprone-signed-char-misuse:src/zserio/DeltaContext.h:255
 bugprone-signed-char-misuse:src/zserio/DeltaContext.h:271
 
+# The checked division converts both operands to the type of the result, as the plain operator does, so
+# a 'signed char' operand is intentionally converted to 'int'.
+bugprone-signed-char-misuse:src/zserio/CheckedDivision.h
+
 # Optional is a generic container and exceptions may be thrown from the value type.
 bugprone-exception-escape:src/zserio/Optional.h:364
 bugprone-exception-escape:src/zserio/Optional.h:391
