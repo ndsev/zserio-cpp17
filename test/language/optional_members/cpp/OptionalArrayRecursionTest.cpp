@@ -180,5 +180,57 @@ TEST_F(OptionalArrayRecursionTest, stdHash)
     test_utils::hashTest(view, viewHash, equalView, diffView, diffViewHash);
 }
 
+namespace
+{
+
+// a chain of team leads, each one the only team member of its parent, the last one with a developer as its only
+// team member
+Employee createTeamLeadChain(size_t numTeamLeads)
+{
+    Employee employee;
+    employee.name = StringType("Developer");
+    employee.salary = 1000;
+    employee.title = Title::DEVELOPER;
+    for (size_t i = 0; i < numTeamLeads; ++i)
+    {
+        Employee teamLead;
+        teamLead.name = StringType("Team Lead");
+        teamLead.salary = static_cast<uint16_t>(2000 + i);
+        teamLead.title = Title::TEAM_LEAD;
+        teamLead.teamMembers = VectorType<Employee>{std::move(employee)};
+        employee = std::move(teamLead);
+    }
+
+    return employee;
+}
+
+} // namespace
+
+TEST_F(OptionalArrayRecursionTest, readMaxDepth)
+{
+    // the team members of each team lead are one level
+    const size_t numTeamLeads = 10;
+    const Employee data = createTeamLeadChain(numTeamLeads);
+    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+
+    zserio::ReadLimits readLimits;
+    readLimits.setMaxDepth(numTeamLeads);
+    Employee readData;
+    zserio::deserialize(bitBuffer, readLimits, readData);
+    ASSERT_EQ(data, readData);
+
+    readLimits.setMaxDepth(numTeamLeads - 1);
+    ASSERT_THROW(zserio::deserialize(bitBuffer, readLimits, readData), zserio::CppRuntimeException);
+}
+
+TEST_F(OptionalArrayRecursionTest, readDefaultMaxDepth)
+{
+    const Employee data = createTeamLeadChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
+    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+    Employee readData;
+    zserio::deserialize(bitBuffer, readData);
+    ASSERT_EQ(data, readData);
+}
+
 } // namespace optional_array_recursion
 } // namespace optional_members
