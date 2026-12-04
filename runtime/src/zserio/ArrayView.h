@@ -609,6 +609,7 @@ void read(BitStreamReader& reader, Vector<T, ALLOC>& rawArray, detail::array_own
             throw CppRuntimeException("ArrayView: Array size exceeds available buffer!");
         }
     }
+    reader.chargeArrayMemory(readLength, sizeof(T));
 
     size_t reserve = readLength;
     if (reserve * static_cast<uint64_t>(sizeof(T)) > reader.getMaxArrayPreallocation())
