@@ -190,6 +190,7 @@ TEST(ArrayViewTest, boolPackedArray)
     detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray, rawArray.size());
     ASSERT_EQ(packedBitSize, reader.getBitPosition());
     ASSERT_EQ(rawArray, readRawArray);
+    ASSERT_EQ(rawArray.size() * sizeof(Bool), reader.getMemoryUsed());
 
     const std::array<uint8_t, 10> buffer2{
             0xFF, 0xFF, 0xFF, 0x3F, // big array size
@@ -428,6 +429,7 @@ TEST(ArrayViewTest, variableDynInt16PackedArray)
             reader, readRawArray, owner, rawArray.size());
     ASSERT_EQ(packedBitSize, reader.getBitPosition());
     ASSERT_EQ(rawArray, readRawArray);
+    ASSERT_EQ(rawArray.size() * sizeof(DynInt16), reader.getMemoryUsed());
 
     reader.setBitPosition(0);
     ASSERT_THROW((detail::readWithTraits<detail::ArrayType::NORMAL, VarDynInt16ArrayTraits>(
@@ -484,6 +486,7 @@ TEST(ArrayViewTest, varUInt16PackedArray)
     detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray, rawArray.size());
     ASSERT_EQ(packedBitSize, reader.getBitPosition());
     ASSERT_EQ(rawArray, readRawArray);
+    ASSERT_EQ(rawArray.size() * sizeof(VarUInt16), reader.getMemoryUsed());
 
     const std::array<uint8_t, 10> buffer2{
             0xFF, 0xFF, 0xFF, 0x3F, // big array size
@@ -690,10 +693,123 @@ TEST(ArrayViewTest, testObjectPackedArray)
     detail::readPacked<detail::ArrayType::NORMAL>(reader, readRawArray, rawArray.size());
     ASSERT_EQ(packedBitSize, reader.getBitPosition());
     ASSERT_EQ(rawArray, readRawArray);
+    ASSERT_EQ(rawArray.size() * sizeof(TestObject), reader.getMemoryUsed());
 
     reader.setBitPosition(0);
     ASSERT_THROW(
             (detail::readPacked<detail::ArrayType::NORMAL>(reader, readRawArray, 9999)), CppRuntimeException);
+}
+
+TEST(ArrayViewTest, packedArrayMemoryLimit)
+{
+    Vector<UInt32> rawArray{100, 101, 102, 103, 104, 105, 106, 107, 108, 109};
+    ArrayView<const UInt32> array(rawArray);
+    const uint64_t neededMemory = rawArray.size() * sizeof(UInt32);
+
+    const BitSize packedBitSize = detail::bitSizeOfPacked<detail::ArrayType::AUTO>(array);
+    BitBuffer buffer(packedBitSize);
+    BitStreamWriter writer(buffer);
+    detail::writePacked<detail::ArrayType::AUTO>(writer, array);
+
+    // limit which is exactly enough
+    {
+        ReadLimits readLimits;
+        readLimits.setMemoryLimit(neededMemory);
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray);
+        ASSERT_EQ(rawArray, readRawArray);
+        ASSERT_EQ(neededMemory, reader.getMemoryUsed());
+    }
+
+    // limit which is one byte too small
+    {
+        ReadLimits readLimits;
+        readLimits.setMemoryLimit(neededMemory - 1);
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        try
+        {
+            detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray);
+            FAIL() << "Expected CppRuntimeException!";
+        }
+        catch (const CppRuntimeException& exception)
+        {
+            ASSERT_STREQ("BitStreamReader: Memory limit exceeded while reading an array!", exception.what());
+        }
+        ASSERT_TRUE(readRawArray.empty());
+        ASSERT_EQ(0, reader.getMemoryUsed());
+    }
+
+    // limit switched off
+    {
+        ReadLimits readLimits;
+        readLimits.setMemoryLimit(ReadLimits::UNLIMITED);
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray);
+        ASSERT_EQ(rawArray, readRawArray);
+        ASSERT_EQ(neededMemory, reader.getMemoryUsed());
+    }
+}
+
+TEST(ArrayViewTest, packedArrayMemoryLimitSharedByArrays)
+{
+    Vector<UInt16> rawArray{10, 11, 12, 13, 14};
+    ArrayView<const UInt16> array(rawArray);
+    const uint64_t neededMemory = rawArray.size() * sizeof(UInt16);
+
+    const BitSize packedBitSize = detail::bitSizeOfPacked<detail::ArrayType::NORMAL>(array);
+    BitBuffer buffer(2 * packedBitSize);
+    BitStreamWriter writer(buffer);
+    detail::writePacked<detail::ArrayType::NORMAL>(writer, array);
+    detail::writePacked<detail::ArrayType::NORMAL>(writer, array);
+
+    ReadLimits readLimits;
+    readLimits.setMemoryLimit(2 * neededMemory);
+    BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+    Vector<UInt16> readRawArray1;
+    detail::readPacked<detail::ArrayType::NORMAL>(reader, readRawArray1, rawArray.size());
+    Vector<UInt16> readRawArray2;
+    detail::readPacked<detail::ArrayType::NORMAL>(reader, readRawArray2, rawArray.size());
+    ASSERT_EQ(rawArray, readRawArray1);
+    ASSERT_EQ(rawArray, readRawArray2);
+    ASSERT_EQ(2 * neededMemory, reader.getMemoryUsed());
+
+    // reading the same data again charges it again
+    reader.setBitPosition(0);
+    Vector<UInt16> readRawArray3;
+    ASSERT_THROW((detail::readPacked<detail::ArrayType::NORMAL>(reader, readRawArray3, rawArray.size())),
+            CppRuntimeException);
+}
+
+TEST(ArrayViewTest, packedObjectArrayMemoryLimit)
+{
+    Vector<TestObject> rawArray{TestObject{0xAB}, TestObject{0xCD}, TestObject{0xEF}};
+    ArrayView<const TestObject> array(rawArray);
+    const uint64_t neededMemory = rawArray.size() * sizeof(TestObject);
+
+    const BitSize packedBitSize = detail::bitSizeOfPacked<detail::ArrayType::AUTO>(array);
+    BitBuffer buffer(packedBitSize);
+    BitStreamWriter writer(buffer);
+    detail::writePacked<detail::ArrayType::AUTO>(writer, array);
+
+    ReadLimits readLimits;
+    readLimits.setMemoryLimit(neededMemory);
+    {
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<TestObject> readRawArray;
+        detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray);
+        ASSERT_EQ(rawArray, readRawArray);
+        ASSERT_EQ(neededMemory, reader.getMemoryUsed());
+    }
+
+    readLimits.setMemoryLimit(neededMemory - 1);
+    {
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<TestObject> readRawArray;
+        ASSERT_THROW((detail::readPacked<detail::ArrayType::AUTO>(reader, readRawArray)), CppRuntimeException);
+    }
 }
 
 } // namespace zserio

@@ -2,6 +2,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "zserio/BitStreamReader.h"
 #include "zserio/Bytes.h"
 #include "zserio/Extended.h"
 #include "zserio/Optional.h"
@@ -85,6 +86,19 @@ TEST(TraitsTest, isFirstAllocator)
     assertFalse(is_first_allocator<std::vector<uint8_t>, std::allocator<uint8_t>>::value);
     assertFalse(is_first_allocator<char, std::allocator<uint8_t>, std::allocator<uint8_t>>::value);
     assertFalse(is_first_allocator<int, std::allocator<uint8_t>, std::allocator<uint8_t>>::value);
+}
+
+TEST(TraitsTest, isFirstReadLimits)
+{
+    assertTrue(is_first_read_limits<ReadLimits>::value);
+    assertTrue(is_first_read_limits<const ReadLimits&, int>::value);
+    assertTrue(is_first_read_limits<ReadLimits&, ArrayPreallocation>::value);
+    assertTrue(is_first_read_limits_v<ReadLimits&&>);
+
+    assertFalse(is_first_read_limits<>::value);
+    assertFalse(is_first_read_limits<int, ReadLimits>::value);
+    assertFalse(is_first_read_limits<ArrayPreallocation, ReadLimits>::value);
+    assertFalse(is_first_read_limits_v<std::allocator<uint8_t>, ReadLimits>);
 }
 
 TEST(TraitsTest, hasAllocator)
