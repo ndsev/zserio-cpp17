@@ -69,7 +69,8 @@ generated code that might frequently trick people into making mistakes.
 The [Out of Memory Allocation Errors](#out-of-memory-allocation-errors) section talks about checks for invalid
 array size values.
 
-The [Read Limits](#read-limits) section describes the limit for the memory which reading can create.
+The [Read Limits](#read-limits) section describes the limits for the memory which reading can create and for the
+nesting depth of recursive types.
 
 The [How to Use the Development Build](#how-to-use-the-development-build) section outlines the procedure for
 using the latest C++17 generator via the current development build.
@@ -214,13 +215,21 @@ to choose a suitable limit for your application!
 
 ### Read Limits
 
-Each reader limits the memory that reading can create. Before the first element of any array is read,
-the reader charges the number of elements multiplied by the size of one element in memory against its memory
-limit. A read which would exceed the limit throws `zserio::CppRuntimeException` with the message
-"BitStreamReader: Memory limit exceeded while reading an array!".
+Each reader limits the memory that reading can create and the nesting depth of recursive types that it reads.
 
-By default, the memory limit is the larger of 64 MiB and 1024 times the size of the read buffer. It can be set
-by [`zserio::ReadLimits`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1ReadLimits.html),
+Before the first element of any array is read, the reader charges the number of elements multiplied by the size
+of one element in memory against its memory limit. A read which would exceed the limit throws
+`zserio::CppRuntimeException` with the message "BitStreamReader: Memory limit exceeded while reading an array!".
+
+A type is recursive when it contains a field of its own type; such a field is optional or an array. The
+generated code reads such data by nested calls, one per level, which use the stack. Each read of a recursive
+field enters one nesting level, an optional field when it is present, an array also when it is empty. A read
+which would exceed the maximum depth throws `zserio::CppRuntimeException` with the message "BitStreamReader:
+Depth limit exceeded while reading a recursive type!". Schemas without recursive types are not affected.
+
+By default, the memory limit is the larger of 64 MiB and 1024 times the size of the read buffer and the
+maximum depth is 256 levels. Both can be set by
+[`zserio::ReadLimits`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1ReadLimits.html),
 which is accepted by the
 [`zserio::BitStreamReader`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1BitStreamReader.html)
 constructors after `zserio::ArrayPreallocation` and by the
@@ -231,6 +240,8 @@ after `zserio::ArrayPreallocation` when both are given:
 zserio::ReadLimits readLimits;
 readLimits.setMemoryLimit(256 * 1024 * 1024); // fixed limit in bytes
 // readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // switches the limit off
+readLimits.setMaxDepth(1024); // maximum nesting depth of recursive types
+// readLimits.setMaxDepth(zserio::ReadLimits::UNLIMITED); // switches the limit off
 
 zserio::BitStreamReader reader(buffer, zserio::ArrayPreallocation(), readLimits);
 zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
@@ -245,12 +256,25 @@ code creates itself (SQLite tables, services and pubsub) use them as well:
 | ---------- | ------- | ------- |
 | `ZSERIO_READ_MEMORY_LIMIT_MIN` | `64 * 1024 * 1024` | Minimum memory limit in bytes |
 | `ZSERIO_READ_MEMORY_LIMIT_FACTOR` | `1024` | Memory limit as a multiple of the read buffer size |
+| `ZSERIO_READ_MAX_DEPTH` | `256` | Maximum nesting depth of recursive types |
 
-A value of 0 removes its part of the limit; when both values are 0, the memory limit is switched off.
+A value of 0 removes its part of the memory limit; when both memory values are 0, the memory limit is switched
+off. A maximum depth of 0 switches the depth limit off.
 
 Please note that the charged amount is an estimate. While an array grows, its old and its new memory exist
 at the same time, so the memory really used can be two to three times the charged amount. One reader charges
 every array it reads, also when the same data are read again after the bit position was set back.
+
+The JSON reader applies the same maximum depth when it creates the value of a recursive field;
+[`zserio::JsonReader`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1BasicJsonReader.html)
+accepts `zserio::ReadLimits` after its allocator. A JSON input which is nested deeper throws
+`zserio::CppRuntimeException` with the message
+"ZserioTreeCreator: Depth limit exceeded while creating a recursive type!".
+
+Measured with small test schemas (Clang 20 on arm64), one level of a recursive type needed between 64 and 144
+bytes of stack in an optimized build (`-O3`) and between 288 and 368 bytes in a debug build (`-O0`), so 256
+levels need up to about 94 KB. A larger maximum depth needs a larger stack, especially in threads, whose stack
+is often smaller than the stack of the main thread.
 
 ### How to Use the Development Build
 
