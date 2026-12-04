@@ -72,6 +72,9 @@ array size values.
 The [Read Limits](#read-limits) section describes the limits for the memory which reading can create and for the
 nesting depth of recursive types.
 
+The [Division in Expressions](#division-in-expressions) section explains how the generated code checks integer
+division and modulo by values which are read from the data.
+
 The [How to Use the Development Build](#how-to-use-the-development-build) section outlines the procedure for
 using the latest C++17 generator via the current development build.
 
@@ -275,6 +278,23 @@ Measured with small test schemas (Clang 20 on arm64), one level of a recursive t
 bytes of stack in an optimized build (`-O3`) and between 288 and 368 bytes in a debug build (`-O0`), so 256
 levels need up to about 94 KB. A larger maximum depth needs a larger stack, especially in threads, whose stack
 is often smaller than the stack of the main thread.
+
+### Division in Expressions
+
+Expressions of a schema can divide by, or take the modulo by, values which are read from the data, for example
+in array lengths, conditions of optional fields, constraints, parameters and lengths of dynamic bit fields.
+Where the divisor of an integer division or modulo is not a constant, the generated code calls
+`zserio::detail::checkedDivide()` or `zserio::detail::checkedModulo()` from `zserio/CheckedDivision.h` instead
+of the plain operator. A divisor of zero throws `zserio::CppRuntimeException` with the message "Division by
+zero in an expression!" or "Modulo by zero in an expression!". A signed division or modulo of the most negative
+value by minus one throws `zserio::CppRuntimeException` with the message "Overflow of a signed division in an
+expression!" or "Overflow of a signed modulo in an expression!". Both cases are undefined behaviour of the
+plain operators. All other results have the same type and value as the results of the plain operators.
+
+A division or modulo by a constant other than zero and minus one keeps the plain operator, and so does a
+divisor which consists only of literals and constants and whose range excludes zero and minus one, for example
+`TOTAL / (FLAG ? 2 : 4)`. Floating point division is not checked. The checked functions are `constexpr`, so
+expressions which use them stay usable in constant expressions as long as the divisor is valid.
 
 ### How to Use the Development Build
 
