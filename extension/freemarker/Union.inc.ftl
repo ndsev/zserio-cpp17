@@ -70,6 +70,10 @@ ${I}detail::write<@array_suffix field, packed/><@array_template_args field/>(<#r
 </#macro>
 
 <#macro union_read_field field indent packed>
+    <@field_read_with_depth_guard field, "union_read_field_inner", indent, packed/>
+</#macro>
+
+<#macro union_read_field_inner field indent packed>
     <#local I>${""?left_pad(indent * 4)}</#local>
 ${I}data.emplace<${fullName}::Tag::<@choice_tag_name field/>>();
 ${I}<#if field.compound??>(void)</#if>detail::read<@array_read_suffix field, packed/><#rt>
@@ -81,6 +85,10 @@ ${I}<#if field.compound??>(void)</#if>detail::read<@array_read_suffix field, pac
 </#macro>
 
 <#macro union_template_read_field field indent packed>
+    <@field_read_with_depth_guard field, "union_template_read_field_inner", indent, packed/>
+</#macro>
+
+<#macro union_template_read_field_inner field indent packed>
     <#local I>${""?left_pad(indent * 4)}</#local>
 ${I}data.template emplace<${fullName}::Tag::<@choice_tag_name field/>>();
 ${I}<#if field.compound??>(void)</#if>detail::read<@array_read_suffix field, packed/><#rt>

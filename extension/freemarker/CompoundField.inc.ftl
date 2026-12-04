@@ -414,6 +414,28 @@ void View<${compoundFullName}>::<@array_traits_name field/>::read(<@packing_cont
     </#if>
 </#macro>
 
+<#function is_field_recursive field>
+    <#return (field.optional?? && field.optional.isRecursive) || (field.array?? && field.array.isRecursive)>
+</#function>
+
+<#macro field_read_depth_guard indent>
+    <#local I>${""?left_pad(indent * 4)}</#local>
+${I}const ::zserio::detail::ReadDepthGuard depthGuard(reader);
+</#macro>
+
+<#-- calls the read macro, within a block which guards the nesting depth when the field is recursive -->
+<#macro field_read_with_depth_guard field readMacroName indent packed>
+    <#local I>${""?left_pad(indent * 4)}</#local>
+    <#if is_field_recursive(field)>
+${I}{
+        <@field_read_depth_guard indent+1/>
+        <@.vars[readMacroName] field, indent+1, packed/>
+${I}}
+    <#else>
+        <@.vars[readMacroName] field, indent, packed/>
+    </#if>
+</#macro>
+
 <#function field_needs_packing_context field>
     <#if field.isPackable && !field.array??>
         <#return true>
