@@ -12,9 +12,7 @@ on:
   # a pull request and a push to a *-ci branch run the quick check as well, a push to master or release/** runs
   # the full matrix; which variant of the quick check runs on Linux and which on Windows is in the C++ workflows
   #
-  # the "quick" of the extension job and the "if" of the two C++ jobs below say this; inputs.quick is set by a
-  # manual run only, a push to release/foo-ci matches both release/** and endsWith(github.ref, '-ci') and is a
-  # full run
+  # quick_check.yml decides this once for every job below
   workflow_dispatch:
     inputs:
       quick:
@@ -23,19 +21,21 @@ on:
         default: false
 
 jobs:
+  quick:
+    uses: "./.github/workflows/quick_check.yml"
+    with:
+      manual-quick: ${{ inputs.quick == true }}
+
   extension:
+    needs: [quick]
     uses: "./.github/workflows/build_linux_extension.yml"
     with:
-      quick: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
-                 (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
-                  !startsWith(github.ref, 'refs/heads/release/')) }}
+      quick: ${{ needs.quick.outputs.quick == 'true' }}
 
   # the full run starts its C++ jobs once all extension jobs are done
   cpp:
-    needs: [extension]
-    if: ${{ !(inputs.quick == true || github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
-           !startsWith(github.ref, 'refs/heads/release/'))) }}
+    needs: [quick, extension]
+    if: ${{ needs.quick.outputs.quick != 'true' }}
     uses: "./.github/workflows/build_linux_cpp.yml"
     with:
       quick: false
@@ -43,9 +43,8 @@ jobs:
   # the quick check starts its C++ job together with the extension job, the C++ job waits for the Zserio
   # bundle only where it needs it, see "Wait for the Zserio bundle artifact" in build_linux_cpp.yml
   cpp-quick:
-    if: ${{ inputs.quick == true || github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
-           !startsWith(github.ref, 'refs/heads/release/')) }}
+    needs: [quick]
+    if: ${{ needs.quick.outputs.quick == 'true' }}
     permissions:
       actions: read # the wait for the Zserio bundle reads this run's artifacts and jobs
       contents: read
