@@ -821,6 +821,7 @@ void readPacked(BitStreamReader& reader, Vector<T, ALLOC>& rawArray,
         using ValueType = T;
 
         const size_t readLength = readArrayLength<ARRAY_TYPE, ARRAY_TRAITS>(reader, arrayLength);
+        reader.chargeArrayMemory(readLength, sizeof(T));
         rawArray.clear();
 
         size_t reserve = readLength;

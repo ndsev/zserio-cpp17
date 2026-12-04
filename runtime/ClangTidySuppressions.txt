@@ -37,6 +37,9 @@ cppcoreguidelines-avoid-c-arrays:src/zserio/Span.h:174
 # This must be preprocessor define because version is checked during compilation time.
 cppcoreguidelines-macro-usage:src/zserio/CppRuntimeVersion.h:8
 
+# These must be preprocessor defines because they allow to set the default read limits for a whole build.
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.h
+
 # This is necessary for convenient usage of CppRuntimeException.
 cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/CppRuntimeException.h:193
 
@@ -115,7 +118,7 @@ fuchsia-multiple-inheritance:src/zserio/IntrospectableView.h:881
 fuchsia-multiple-inheritance:src/zserio/ReflectableData.h:516
 
 # Strong type class wrapper should use implicit conversion.
-google-explicit-constructor:src/zserio/BitStreamReader.h:42
+google-explicit-constructor:src/zserio/BitStreamReader.h:43
 
 # Optional follows std::optional so the ctors should be implicit.
 google-explicit-constructor:src/zserio/Optional.h:127

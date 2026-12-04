@@ -135,6 +135,7 @@ set(ZSERIO_CPP17_RUNTIME_LIB_SRCS
     zserio/ParsingInfo.h
     zserio/PubsubException.cpp
     zserio/PubsubException.h
+    zserio/ReadLimits.h
     zserio/RebindAlloc.h
     zserio/ReflectableData.h
     zserio/ReflectableUtil.h

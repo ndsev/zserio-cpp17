@@ -24,6 +24,19 @@
 namespace zserio
 {
 
+namespace detail
+{
+
+/**
+ * Trait used to check whether the type is one of the reader options (ArrayPreallocation or ReadLimits), which
+ * can never be the data of a Zserio object.
+ */
+template <typename T>
+inline constexpr bool is_read_option_v = std::is_same_v<std::remove_cv_t<T>, ArrayPreallocation> ||
+        std::is_same_v<std::remove_cv_t<T>, ReadLimits>;
+
+} // namespace detail
+
 /**
  * Serializes Zserio object using Data to bit buffer using given allocator.
  *
@@ -177,13 +190,75 @@ Vector<uint8_t, typename T::allocator_type> serializeToBytes(const T& data, ARGS
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename ALLOC, typename... ARGS>
+template <typename T, typename ALLOC, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserialize(
         const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayPrealloc, T& data, ARGS&&... arguments)
 {
-    BitStreamReader reader(buffer, maxArrayPrealloc);
+    return deserialize(buffer, maxArrayPrealloc, ReadLimits(), data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to instance of generated object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     SomeZserioObject objectData;
+ *     const zserio::BitBuffer bitBuffer = zserio::serialize(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView = zserio::deserialize(bitBuffer,
+ *             zserio::ArrayPreallocation(1024), readLimits, objectData);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param maxArrayPrealloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayPrealloc,
+        const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
+    BitStreamReader reader(buffer, maxArrayPrealloc, readLimits);
 
     return detail::read(reader, data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to instance of generated object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     SomeZserioObject objectData;
+ *     const zserio::BitBuffer bitBuffer = zserio::serialize(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView = zserio::deserialize(bitBuffer, readLimits, objectData);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserialize(
+        const BasicBitBuffer<ALLOC>& buffer, const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
+    return deserialize(buffer, ArrayPreallocation(), readLimits, data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -206,10 +281,10 @@ View<T> deserialize(
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename ALLOC, typename... ARGS>
+template <typename T, typename ALLOC, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, T& data, ARGS&&... arguments)
 {
-    return deserialize<T>(buffer, ArrayPreallocation(), data, std::forward<ARGS>(arguments)...);
+    return deserialize(buffer, ArrayPreallocation(), ReadLimits(), data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -234,13 +309,76 @@ View<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, T& data, ARGS&&... argu
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserializeFromBytes(
         Span<const uint8_t> buffer, ArrayPreallocation maxArrayPrealloc, T& data, ARGS&&... arguments)
 {
-    BitStreamReader reader(buffer, maxArrayPrealloc);
+    return deserializeFromBytes(buffer, maxArrayPrealloc, ReadLimits(), data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to instance of generated object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     SomeZserioObject objectData;
+ *     const auto buffer = zserio::serializeToBytes(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView = zserio::deserializeFromBytes(buffer,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits, objectData);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param maxArrayPrealloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserializeFromBytes(Span<const uint8_t> buffer, ArrayPreallocation maxArrayPrealloc,
+        const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
+    BitStreamReader reader(buffer, maxArrayPrealloc, readLimits);
 
     return detail::read(reader, data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to instance of generated object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     SomeZserioObject objectData;
+ *     const auto buffer = zserio::serializeToBytes(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView = zserio::deserializeFromBytes(buffer, readLimits, objectData);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserializeFromBytes(
+        Span<const uint8_t> buffer, const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
+    return deserializeFromBytes(
+            buffer, ArrayPreallocation(), readLimits, data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -263,10 +401,11 @@ View<T> deserializeFromBytes(
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserializeFromBytes(Span<const uint8_t> buffer, T& data, ARGS&&... arguments)
 {
-    return deserializeFromBytes(buffer, ArrayPreallocation(), data, std::forward<ARGS>(arguments)...);
+    return deserializeFromBytes(
+            buffer, ArrayPreallocation(), ReadLimits(), data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -553,10 +692,76 @@ template <typename T, typename ALLOC, typename... ARGS>
 DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayPreallocation,
         const typename T::allocator_type& allocator, ARGS&&... arguments)
 {
-    BitStreamReader reader(buffer, maxArrayPreallocation);
+    return deserialize<T>(
+            buffer, maxArrayPreallocation, ReadLimits(), allocator, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to DataView using given allocator and read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/pmr/PropagatingPolymorphicAllocator.h>
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::pmr::PropagatingPolymorphicAllocator<> allocator;
+ *     const auto bitBuffer = zserio::serialize(objectData, allocator);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserialize(bitBuffer,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits, allocator);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param maxArrayPreallocation Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param allocator Allocator to use to allocate data for DataView.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS>
+DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayPreallocation,
+        const ReadLimits& readLimits, const typename T::allocator_type& allocator, ARGS&&... arguments)
+{
+    BitStreamReader reader(buffer, maxArrayPreallocation, readLimits);
     T data{allocator};
 
     return DataView<T>(reader, std::move(data), std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to DataView using given allocator and read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/pmr/PropagatingPolymorphicAllocator.h>
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::pmr::PropagatingPolymorphicAllocator<> allocator;
+ *     const auto bitBuffer = zserio::serialize(objectData, allocator);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserialize(bitBuffer, readLimits, allocator);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param allocator Allocator to use to allocate data for DataView.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS>
+DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, const ReadLimits& readLimits,
+        const typename T::allocator_type& allocator, ARGS&&... arguments)
+{
+    return deserialize<T>(
+            buffer, ArrayPreallocation(), readLimits, allocator, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -613,10 +818,77 @@ template <typename T, typename... ARGS>
 DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, ArrayPreallocation maxArrayPreallocation,
         const typename T::allocator_type& allocator, ARGS&&... arguments)
 {
-    BitStreamReader reader(buffer, maxArrayPreallocation);
+    return deserializeFromBytes<T>(
+            buffer, maxArrayPreallocation, ReadLimits(), allocator, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to DataView using given allocator and read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/pmr/PropagatingPolymorphicAllocator.h>
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::pmr::PropagatingPolymorphicAllocator<> allocator;
+ *     const auto buffer = zserio::serializeToBytes(objectData, allocator);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserializeFromBytes(buffer,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits, allocator);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param maxArrayPreallocation Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param allocator Allocator to use to allocate data for DataView.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS>
+DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, ArrayPreallocation maxArrayPreallocation,
+        const ReadLimits& readLimits, const typename T::allocator_type& allocator, ARGS&&... arguments)
+{
+    BitStreamReader reader(buffer, maxArrayPreallocation, readLimits);
     T data{allocator};
 
     return DataView<T>(reader, std::move(data), std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to DataView using given allocator and read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/pmr/PropagatingPolymorphicAllocator.h>
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::pmr::PropagatingPolymorphicAllocator<> allocator;
+ *     const auto buffer = zserio::serializeToBytes(objectData, allocator);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserializeFromBytes(buffer, readLimits,
+ *             allocator);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param allocator Allocator to use to allocate data for DataView.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS>
+DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, const ReadLimits& readLimits,
+        const typename T::allocator_type& allocator, ARGS&&... arguments)
+{
+    return deserializeFromBytes<T>(
+            buffer, ArrayPreallocation(), readLimits, allocator, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -669,12 +941,78 @@ DataView<T> deserializeFromBytes(
  * \throw CppRuntimeException When deserialization fails.
  */
 template <typename T, typename ALLOC, typename... ARGS,
-        std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_read_limits_v<ARGS...>, int> = 0>
 DataView<T> deserialize(
         const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayAlloc, ARGS&&... arguments)
 {
     return deserialize<T>(
             buffer, maxArrayAlloc, typename T::allocator_type(), std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to DataView with the given read limits.
+ *
+ * The memory for deserialization is allocated using new allocator of the type defined by the Zserio object.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::BitBuffer bitBuffer = zserio::serialize(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserialize<SomeZserioObject>(bitBuffer,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param maxArrayAlloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS,
+        std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ArrayPreallocation maxArrayAlloc,
+        const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    return deserialize<T>(
+            buffer, maxArrayAlloc, readLimits, typename T::allocator_type(), std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes bit buffer to DataView with the given read limits.
+ *
+ * The memory for deserialization is allocated using new allocator of the type defined by the Zserio object.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const zserio::BitBuffer bitBuffer = zserio::serialize(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView =
+ *             zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
+ * \endcode
+ *
+ * \param buffer Bit buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename ALLOC, typename... ARGS,
+        std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    return deserialize<T>(buffer, ArrayPreallocation(), readLimits, typename T::allocator_type(),
+            std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -698,7 +1036,9 @@ DataView<T> deserialize(
  * \throw CppRuntimeException When deserialization fails.
  */
 template <typename T, typename ALLOC, typename... ARGS,
-        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_array_preallocation_v<ARGS...>, int> = 0>
+        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_array_preallocation_v<ARGS...> &&
+                        !is_first_read_limits_v<ARGS...>,
+                int> = 0>
 DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ARGS&&... arguments)
 {
     return deserialize<T>(buffer, ArrayPreallocation(), std::forward<ARGS>(arguments)...);
@@ -723,12 +1063,73 @@ DataView<T> deserialize(const BasicBitBuffer<ALLOC>& buffer, ARGS&&... arguments
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS, std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+template <typename T, typename... ARGS,
+        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_read_limits_v<ARGS...>, int> = 0>
 DataView<T> deserializeFromBytes(
         Span<const uint8_t> buffer, ArrayPreallocation maxArrayPrealloc, ARGS&&... arguments)
 {
     return deserializeFromBytes<T>(
             buffer, maxArrayPrealloc, typename T::allocator_type(), std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to DataView with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const auto buffer = zserio::serializeToBytes(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView = zserio::deserializeFromBytes<SomeZserioObject>(buffer,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param maxArrayPrealloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, ArrayPreallocation maxArrayPrealloc,
+        const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    return deserializeFromBytes<T>(buffer, maxArrayPrealloc, readLimits, typename T::allocator_type(),
+            std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes byte buffer to DataView with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     const auto buffer = zserio::serializeToBytes(objectData);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectView =
+ *             zserio::deserializeFromBytes<SomeZserioObject>(buffer, readLimits);
+ * \endcode
+ *
+ * \param buffer Byte buffer to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return DataView of Zserio object created from the given bit buffer.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!is_first_allocator_v<ARGS...>, int> = 0>
+DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    return deserializeFromBytes<T>(buffer, ArrayPreallocation(), readLimits, typename T::allocator_type(),
+            std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -750,7 +1151,9 @@ DataView<T> deserializeFromBytes(
  * \throw CppRuntimeException When deserialization fails.
  */
 template <typename T, typename... ARGS,
-        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_array_preallocation_v<ARGS...>, int> = 0>
+        std::enable_if_t<!is_first_allocator_v<ARGS...> && !is_first_array_preallocation_v<ARGS...> &&
+                        !is_first_read_limits_v<ARGS...>,
+                int> = 0>
 DataView<T> deserializeFromBytes(Span<const uint8_t> buffer, ARGS&&... arguments)
 {
     return deserializeFromBytes<T>(buffer, ArrayPreallocation(), std::forward<ARGS>(arguments)...);
@@ -852,12 +1255,83 @@ void serializeToFile(const T& data, std::string_view fileName, ARGS&&... argumen
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserializeFromFile(
         std::string_view fileName, ArrayPreallocation maxArrayPrealloc, T& data, ARGS&&... arguments)
 {
+    return deserializeFromFile(
+            fileName, maxArrayPrealloc, ReadLimits(), data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes given file contents to instance of Zserio object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     std::string_view fileName("FileName.bin");
+ *     SomeZserioObject objectData;
+ *     zserio::serializeToFile(objectData, fileName);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView = zserio::deserializeFromFile(fileName,
+ *             zserio::ArrayPreallocation(1024*1024), readLimits, objectData);
+ * \endcode
+ *
+ * \note Please note that BitBuffer is always allocated using 'std::allocator<uint8_t>'.
+ *
+ * \param fileName File to use.
+ * \param maxArrayPrealloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given file.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserializeFromFile(std::string_view fileName, ArrayPreallocation maxArrayPrealloc,
+        const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
     const BitBuffer bitBuffer = readBufferFromFile(fileName);
-    return deserialize(bitBuffer, maxArrayPrealloc, data, std::forward<ARGS>(arguments)...);
+    return deserialize(bitBuffer, maxArrayPrealloc, readLimits, data, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes given file contents to instance of Zserio object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     std::string_view fileName("FileName.bin");
+ *     SomeZserioObject objectData;
+ *     zserio::serializeToFile(objectData, fileName);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::View<SomeZserioObject> objectView =
+ *             zserio::deserializeFromFile(fileName, readLimits, objectData);
+ * \endcode
+ *
+ * \note Please note that BitBuffer is always allocated using 'std::allocator<uint8_t>'.
+ *
+ * \param fileName File to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param data Data of Zserio object to fill.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given file.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
+View<T> deserializeFromFile(
+        std::string_view fileName, const ReadLimits& readLimits, T& data, ARGS&&... arguments)
+{
+    return deserializeFromFile(
+            fileName, ArrayPreallocation(), readLimits, data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -882,10 +1356,11 @@ View<T> deserializeFromFile(
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS, std::enable_if_t<!detail::is_read_option_v<T>, int> = 0>
 View<T> deserializeFromFile(std::string_view fileName, T& data, ARGS&&... arguments)
 {
-    return deserializeFromFile(fileName, ArrayPreallocation(), data, std::forward<ARGS>(arguments)...);
+    return deserializeFromFile(
+            fileName, ArrayPreallocation(), ReadLimits(), data, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -912,12 +1387,79 @@ View<T> deserializeFromFile(std::string_view fileName, T& data, ARGS&&... argume
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS, std::enable_if_t<!is_first_read_limits_v<ARGS...>, int> = 0>
 DataView<T> deserializeFromFile(
         std::string_view fileName, ArrayPreallocation maxArrayPrealloc, ARGS&&... arguments)
 {
     const BitBuffer bitBuffer = readBufferFromFile(fileName);
     return deserialize<T>(bitBuffer, maxArrayPrealloc, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes given file contents to DataView with Zserio object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     std::string_view fileName("FileName.bin");
+ *     SomeZserioObject objectData;
+ *     zserio::serializeToFile(objectData, fileName);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectDataView = zserio::deserializeFromFile<SomeZserioObject>(
+ *             fileName, zserio::ArrayPreallocation(1024*1024), readLimits);
+ * \endcode
+ *
+ * \note Please note that BitBuffer is always allocated using 'std::allocator<uint8_t>'.
+ *
+ * \param fileName File to use.
+ * \param maxArrayPrealloc Maximum initial array allocation.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given file.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS>
+DataView<T> deserializeFromFile(std::string_view fileName, ArrayPreallocation maxArrayPrealloc,
+        const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    const BitBuffer bitBuffer = readBufferFromFile(fileName);
+    return deserialize<T>(bitBuffer, maxArrayPrealloc, readLimits, std::forward<ARGS>(arguments)...);
+}
+
+/**
+ * Deserializes given file contents to DataView with Zserio object with the given read limits.
+ *
+ * Example:
+ * \code{.cpp}
+ *     #include <zserio/SerializeUtil.h>
+ *
+ *     std::string_view fileName("FileName.bin");
+ *     SomeZserioObject objectData;
+ *     zserio::serializeToFile(objectData, fileName);
+ *     zserio::ReadLimits readLimits;
+ *     readLimits.setMemoryLimit(256 * 1024 * 1024);
+ *     zserio::DataView<SomeZserioObject> objectDataView =
+ *             zserio::deserializeFromFile<SomeZserioObject>(fileName, readLimits);
+ * \endcode
+ *
+ * \note Please note that BitBuffer is always allocated using 'std::allocator<uint8_t>'.
+ *
+ * \param fileName File to use.
+ * \param readLimits Limits which bound the memory created while reading.
+ * \param arguments All parameters in case of Zserio parameterized type.
+ *
+ * \return View of Zserio object created from the given file.
+ *
+ * \throw CppRuntimeException When deserialization fails.
+ */
+template <typename T, typename... ARGS>
+DataView<T> deserializeFromFile(std::string_view fileName, const ReadLimits& readLimits, ARGS&&... arguments)
+{
+    return deserializeFromFile<T>(fileName, ArrayPreallocation(), readLimits, std::forward<ARGS>(arguments)...);
 }
 
 /**
@@ -942,7 +1484,8 @@ DataView<T> deserializeFromFile(
  *
  * \throw CppRuntimeException When deserialization fails.
  */
-template <typename T, typename... ARGS>
+template <typename T, typename... ARGS,
+        std::enable_if_t<!is_first_array_preallocation_v<ARGS...> && !is_first_read_limits_v<ARGS...>, int> = 0>
 DataView<T> deserializeFromFile(std::string_view fileName, ARGS&&... arguments)
 {
     return deserializeFromFile<T>(fileName, ArrayPreallocation(), std::forward<ARGS>(arguments)...);
