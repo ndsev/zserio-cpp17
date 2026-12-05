@@ -23,8 +23,13 @@ void checkSameAsOperators(T dividend, U divisor)
     static_assert(std::is_same_v<decltype(checkedModulo(dividend, divisor)), decltype(dividend % divisor)>,
             "checkedModulo must have the type of the plain operator!");
 
-    ASSERT_EQ(dividend / divisor, checkedDivide(dividend, divisor));
-    ASSERT_EQ(dividend % divisor, checkedModulo(dividend, divisor));
+    // the plain operators convert both operands to the type of the result, written out to keep mixed signs
+    // free of implicit sign conversions
+    using ResultType = decltype(dividend / divisor);
+    const auto convertedDividend = static_cast<ResultType>(dividend);
+    const auto convertedDivisor = static_cast<ResultType>(divisor);
+    ASSERT_EQ(convertedDividend / convertedDivisor, checkedDivide(dividend, divisor));
+    ASSERT_EQ(convertedDividend % convertedDivisor, checkedModulo(dividend, divisor));
 }
 
 } // namespace
