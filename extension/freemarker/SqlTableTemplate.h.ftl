@@ -957,7 +957,7 @@ private:
     <#assign firstNonVirtualField=true/>
     <#list fieldList as field>
         <#if !field.isVirtual>
-        sqlQuery += "<#if !firstNonVirtualField>, </#if>${field.name}";
+        sqlQuery += "<#if !firstNonVirtualField>, </#if>\"${field.name}\"";
             <#if needsTypesInSchema>
         sqlQuery += ' ';
                 <#if field.sqlTypeData.isTemplate>
@@ -987,10 +987,13 @@ private:
     {
         if (!m_attachedDbName.empty())
         {
+            sqlQuery += "\"";
             sqlQuery += m_attachedDbName;
-            sqlQuery += '.';
+            sqlQuery += "\".";
         }
+        sqlQuery += "\"";
         sqlQuery += m_name;
+        sqlQuery += "\"";
     }
 
     static ::std::array<bool, ${fieldList?size}> createColumnsMapping(
@@ -1044,14 +1047,17 @@ private:
                 switch (format)
                 {
                     default:
+                        sqlQuery += "\"";
                         sqlQuery += ${name}::columnNames[i];
+                        sqlQuery += "\"";
                         break;
                     case ColumnFormat::SQL_PARAMETER:
                         sqlQuery += "?";
                         break;
                     case ColumnFormat::SQL_UPDATE:
+                        sqlQuery += "\"";
                         sqlQuery += ${name}::columnNames[i];
-                        sqlQuery += "=?";
+                        sqlQuery += "\"=?";
                         break;
                 }
             }
