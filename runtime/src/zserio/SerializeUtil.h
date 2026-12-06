@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "zserio/BitBuffer.h"
+#include "zserio/BitPositionUtil.h"
 #include "zserio/BitSize.h"
 #include "zserio/BitStreamReader.h"
 #include "zserio/BitStreamWriter.h"
@@ -475,7 +476,7 @@ Vector<uint8_t, ALLOC> serializeToBytes(const View<T>& view, const ALLOC& alloca
 {
     detail::validate(view, "");
     const BitSize bitSize = detail::initializeOffsets(view, 0);
-    Vector<uint8_t, ALLOC> buffer((bitSize + 7) / 8, allocator);
+    Vector<uint8_t, ALLOC> buffer(bitSizeToByteSize(bitSize), allocator);
     BitStreamWriter writer(buffer);
     detail::write(writer, view);
 
@@ -603,7 +604,7 @@ Vector<uint8_t, ALLOC> serializeToBytes(const DataView<T>& dataView, const ALLOC
 {
     // there is no need to set offsets or call validation here, DataView is already consistent
     size_t bitSize = detail::bitSizeOf(dataView, 0);
-    Vector<uint8_t, ALLOC> buffer((bitSize + 7) / 8, allocator);
+    Vector<uint8_t, ALLOC> buffer(bitSizeToByteSize(bitSize), allocator);
     BitStreamWriter writer(buffer);
 
     detail::write(writer, dataView);
