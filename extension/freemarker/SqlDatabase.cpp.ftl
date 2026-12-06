@@ -182,27 +182,33 @@ void ${name}::initTables()
 
 void ${name}::attachDatabase(::std::string_view fileName, const ${types.string.name}& attachedDbName)
 {
-    ${types.string.name} sqlQuery(get_allocator_ref());
-    sqlQuery += "ATTACH DATABASE '";
-    sqlQuery += fileName;
-    sqlQuery += "' AS ";
-    sqlQuery += attachedDbName;
-
-    m_db.executeUpdate(sqlQuery);
+    const ::std::string_view sqlQuery = "ATTACH DATABASE ? AS ?";
+    ::std::unique_ptr<sqlite3_stmt, ::zserio::SqliteFinalizer> statement(m_db.prepareStatement(sqlQuery));
+    sqlite3_bind_text(statement.get(), 1, fileName.data(), static_cast<int>(fileName.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 2, attachedDbName.data(), static_cast<int>(attachedDbName.size()),
+            SQLITE_TRANSIENT);
+    const int result = sqlite3_step(statement.get());
+    if (result != SQLITE_DONE)
+    {
+        throw ::zserio::SqliteException("${name}::attachDatabase: sqlite3_step failed: ")
+                << ::zserio::SqliteErrorCode(result);
+    }
 
     m_attachedDbList.push_back(attachedDbName);
 }
 
 void ${name}::detachDatabases()
 {
+    const ::std::string_view sqlQuery = "DETACH DATABASE ?";
     for (const auto& attachedDb : m_attachedDbList)
     {
         try
         {
-            ${types.string.name} sqlQuery(get_allocator_ref());
-            sqlQuery += "DETACH DATABASE ";
-            sqlQuery += attachedDb;
-            m_db.executeUpdate(sqlQuery);
+            ::std::unique_ptr<sqlite3_stmt, ::zserio::SqliteFinalizer> statement(m_db.prepareStatement(sqlQuery));
+            sqlite3_bind_text(
+                    statement.get(), 1, attachedDb.data(), static_cast<int>(attachedDb.size()), SQLITE_TRANSIENT);
+            // ignore the result for the same reason as the exception below
+            sqlite3_step(statement.get());
         }
         catch (const ::zserio::SqliteException&)
         {

@@ -42,7 +42,7 @@ cert-dcl58-cpp:gen/array_types/templated_packed_auto_array/TestStruct.h
 cert-dcl58-cpp:gen/array_types/templated_packed_auto_array/TestUnion.h
 cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/Arrays.h
 cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/Templated.h
-cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/TemplatedParam.h
+cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/TmplParam.h
 cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/TestChoice.h
 cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/TestStruct.h
 cert-dcl58-cpp:gen/array_types/templated_packed_variable_array/TestUnion.h
