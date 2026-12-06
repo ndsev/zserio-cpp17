@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -40,13 +41,32 @@ public:
         tableToDbFileNameRelocationMap.insert(std::make_pair(m_relocatedCzechiaTableName, m_europeDbFileName));
         m_americaDb.reset(new AmericaDb(m_americaDbFileName, tableToDbFileNameRelocationMap));
         m_americaDb->createSchema();
-
-        m_attachedDatabasesNames.insert("main");
-        m_attachedDatabasesNames.insert("AmericaDb_" + m_relocatedSlovakiaTableName);
-        m_attachedDatabasesNames.insert("AmericaDb_" + m_relocatedCzechiaTableName);
+        m_attachedDatabaseName = "AmericaDb_" + m_relocatedCzechiaTableName;
     }
 
 protected:
+    template <typename DATABASE>
+    static bool checkAttachedDatabases(DATABASE& database, const VectorType<StringType>& expectedNames)
+    {
+        std::unique_ptr<sqlite3_stmt, zserio::SqliteFinalizer> statement(
+                database.connection().prepareStatement("PRAGMA database_list"));
+        size_t found = 0;
+        while (sqlite3_step(statement.get()) == SQLITE_ROW)
+        {
+            const StringType name(reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 1)));
+            if (name == "main")
+            {
+                continue;
+            }
+            if (std::find(expectedNames.begin(), expectedNames.end(), name) == expectedNames.end())
+            {
+                return false;
+            }
+            ++found;
+        }
+        return found == expectedNames.size();
+    }
+
     const StringType m_europeDbFileName;
     const StringType m_americaDbFileName;
     const StringType m_relocatedSlovakiaTableName;
@@ -55,7 +75,7 @@ protected:
     std::unique_ptr<EuropeDb> m_europeDb;
     std::unique_ptr<AmericaDb> m_americaDb;
 
-    std::set<StringType> m_attachedDatabasesNames;
+    StringType m_attachedDatabaseName;
 };
 
 TEST_F(DbWithRelocationTest, tableGetters)
@@ -154,18 +174,25 @@ TEST_F(DbWithRelocationTest, relocatedCzechiaTable)
 
 TEST_F(DbWithRelocationTest, attachedDatabases)
 {
-    std::unique_ptr<sqlite3_stmt, zserio::SqliteFinalizer> statement(
-            m_americaDb->connection().prepareStatement("PRAGMA database_list"));
+    // the relocated Slovakia table is not listed as it resides in the same database as the Czechia table
+    ASSERT_TRUE(checkAttachedDatabases(*m_americaDb, VectorType<StringType>{m_attachedDatabaseName}));
+}
 
-    while (sqlite3_step(statement.get()) == SQLITE_ROW)
-    {
-        const char* databaseName = reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 1));
-        ASSERT_EQ(1, m_attachedDatabasesNames.count(databaseName));
-        m_attachedDatabasesNames.erase(databaseName);
-    }
+TEST_F(DbWithRelocationTest, badDbName)
+{
+    const StringType dbFileName = "language/sql_databases/db_with_relocation_test_bad_db_name.sqlite";
 
-    ASSERT_EQ(1, m_attachedDatabasesNames.size());
-    ASSERT_EQ(0, m_attachedDatabasesNames.count("main"));
+    const EuropeDb::TRelocationMap relocationMap1{
+            {"prob lem?atic", "language/sql_databases/db_with_relocation_test_bad1.sqlite"}};
+    EuropeDb database1(dbFileName, relocationMap1);
+    ASSERT_TRUE(checkAttachedDatabases(database1,
+            VectorType<StringType>{StringType(EuropeDb::databaseName) + "_" + relocationMap1.begin()->first}));
+
+    const EuropeDb::TRelocationMap relocationMap2{
+            {"SELECT * FROM sqlite_master", "language/sql_databases/db_with_relocation_test_bad2.sqlite"}};
+    EuropeDb database2(dbFileName, relocationMap2);
+    ASSERT_TRUE(checkAttachedDatabases(database2,
+            VectorType<StringType>{StringType(EuropeDb::databaseName) + "_" + relocationMap2.begin()->first}));
 }
 
 } // namespace db_with_relocation
