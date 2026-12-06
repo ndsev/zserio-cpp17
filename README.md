@@ -75,6 +75,9 @@ nesting depth of recursive types.
 The [Division in Expressions](#division-in-expressions) section explains how the generated code checks integer
 division and modulo by values which are read from the data.
 
+The [Size of Written Data](#size-of-written-data) section describes the largest values and objects which can
+be written.
+
 The [How to Use the Development Build](#how-to-use-the-development-build) section outlines the procedure for
 using the latest C++17 generator via the current development build.
 
@@ -295,6 +298,21 @@ A division or modulo by a constant other than zero and minus one keeps the plain
 divisor which consists only of literals and constants and whose range excludes zero and minus one, for example
 `TOTAL / (FLAG ? 2 : 4)`. Floating point division is not checked. The checked functions are `constexpr`, so
 expressions which use them stay usable in constant expressions as long as the divisor is valid.
+
+### Size of Written Data
+
+The generated code and the runtime compute bit sizes in `zserio::BitSize`, which has 32 bits, so the bit size of
+an object which is written must stay below 2^32 bits (512 MiB).
+
+The bit size of a `string` or `bytes` value is computed in 64 bits. A value whose bit size does not fit into
+`zserio::BitSize`, which is a value of about 512 MiB or more, throws `zserio::CppRuntimeException` with the
+message "BitSizeOfCalculator: Bit size of a string or bytes value is out of range!".
+
+`zserio::BitStreamWriter` checks the end of every `string`, `bytes` and `extern` value which it writes at a
+byte-aligned position before it moves its bit position, so that the size of a large value cannot wrap around.
+A value which does not fit into the buffer throws `zserio::BitStreamWriter::InsufficientCapacityException`, as
+before. A bit position which would exceed the largest `size_t` value throws `zserio::CppRuntimeException` with
+the message "BitStreamWriter: Bit position is out of range!".
 
 ### How to Use the Development Build
 
