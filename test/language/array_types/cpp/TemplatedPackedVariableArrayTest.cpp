@@ -47,7 +47,7 @@ protected:
         std::fill_n(std::back_inserter(tmp.array), ARRAY_LENGTH, value);
     }
     template <typename T, typename P, typename U, typename S>
-    static void fillData(TemplatedParam<T, P, S>& tmp, const U& value)
+    static void fillData(TmplParam<T, P, S>& tmp, const U& value)
     {
         tmp.array.reserve(ARRAY_LENGTH);
         std::fill_n(std::back_inserter(tmp.array), ARRAY_LENGTH, value);

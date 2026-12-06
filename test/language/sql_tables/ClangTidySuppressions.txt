@@ -1,3 +1,4 @@
+cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/bad_name_table/BadNameTable.cpp
 cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/blob_field_with_children_initialization_table/BlobFieldWithChildrenInitializationTable.cpp
 cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/blob_offsets_param_table/BlobOffsetsParamTable.cpp
 cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/blob_param_table/BlobParamTable.cpp
@@ -15,6 +16,7 @@ cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/templated_sql_t
 cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/templated_sql_table/TestTable.h
 cppcoreguidelines-pro-bounds-constant-array-index:gen/sql_tables/without_pk_table/WithoutPkTable.cpp
 
+cppcoreguidelines-pro-type-member-init:gen/sql_tables/bad_name_table/BadNameTable.cpp
 cppcoreguidelines-pro-type-member-init:gen/sql_tables/blob_field_with_children_initialization_table/BlobFieldWithChildrenInitializationTable.cpp
 cppcoreguidelines-pro-type-member-init:gen/sql_tables/blob_offsets_param_table/BlobOffsetsParamTable.cpp
 cppcoreguidelines-pro-type-member-init:gen/sql_tables/blob_param_table/BlobParamTable.cpp
@@ -32,6 +34,7 @@ cppcoreguidelines-pro-type-member-init:gen/sql_tables/templated_sql_table_param/
 cppcoreguidelines-pro-type-member-init:gen/sql_tables/templated_sql_table/TestTable.h
 cppcoreguidelines-pro-type-member-init:gen/sql_tables/without_pk_table/WithoutPkTable.cpp
 
+cppcoreguidelines-pro-type-reinterpret-cast:gen/sql_tables/bad_name_table/BadNameTable.cpp
 cppcoreguidelines-pro-type-reinterpret-cast:gen/sql_tables/blob_field_with_children_initialization_table/BlobFieldWithChildrenInitializationTable.cpp
 cppcoreguidelines-pro-type-reinterpret-cast:gen/sql_tables/blob_offsets_param_table/BlobOffsetsParamTable.cpp
 cppcoreguidelines-pro-type-reinterpret-cast:gen/sql_tables/blob_param_table/BlobParamTable.cpp
