@@ -1,0 +1,38 @@
+name: Quick check or full run
+
+# decides once per run whether build_linux.yml or build_windows.yml runs the quick check or the full run, every
+# job of the calling workflow reads the output "quick" of this one, so the condition is written only here
+#
+# the quick check runs for a pull request, a push to a *-ci branch and a manual run with "quick" ticked; a push to
+# master or release/** and a manual run without "quick" are full runs; a push to release/foo-ci matches both
+# release/** and endsWith(github.ref, '-ci') and is a full run
+
+on:
+  workflow_call:
+    inputs:
+      manual-quick:
+        description: "The input quick of a manual run, false for any other event"
+        type: boolean
+        default: false
+    outputs:
+      quick:
+        description: "'true' for the quick check, 'false' for the full run"
+        value: ${{ jobs.select.outputs.quick }}
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    name: "select"
+    outputs:
+      quick: ${{ steps.select.outputs.quick }}
+
+    steps:
+    - name: Select the quick check or the full run
+      id: select
+      env:
+        QUICK: ${{ inputs.manual-quick || github.event_name == 'pull_request' ||
+                   (github.event_name == 'push' && endsWith(github.ref, '-ci') &&
+                    !startsWith(github.ref, 'refs/heads/release/')) }}
+      run: |
+        echo "${GITHUB_EVENT_NAME} on ${GITHUB_REF}: quick=${QUICK}"
+        echo "quick=${QUICK}" >> "${GITHUB_OUTPUT}"
