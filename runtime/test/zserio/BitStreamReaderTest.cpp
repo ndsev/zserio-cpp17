@@ -57,6 +57,28 @@ TEST_F(BitStreamReaderTest, spanConstructorWithBitSize)
     ASSERT_THROW(reader.readUnsignedBits32(1), CppRuntimeException);
 }
 
+TEST_F(BitStreamReaderTest, bitSizesInLastByte)
+{
+    const std::array<const uint8_t, 3> data = {0xAE, 0xEA, 0x81};
+    for (size_t bitSize = 17; bitSize <= 24; ++bitSize)
+    {
+        const uint8_t numLastBits = static_cast<uint8_t>(bitSize - 16);
+        const uint32_t lastBits = static_cast<uint32_t>(data[2]) >> (8U - numLastBits);
+
+        BitStreamReader spanReader(Span<const uint8_t>(data), bitSize);
+        ASSERT_EQ(bitSize, spanReader.getBufferBitSize());
+        ASSERT_EQ(0xAEEA, spanReader.readUnsignedBits32(16));
+        ASSERT_EQ(lastBits, spanReader.readUnsignedBits32(numLastBits));
+        ASSERT_THROW(spanReader.readUnsignedBits32(1), CppRuntimeException);
+
+        BitStreamReader bitsTagReader(data.data(), bitSize, BitsTag());
+        ASSERT_EQ(bitSize, bitsTagReader.getBufferBitSize());
+        ASSERT_EQ(0xAEEA, bitsTagReader.readUnsignedBits32(16));
+        ASSERT_EQ(lastBits, bitsTagReader.readUnsignedBits32(numLastBits));
+        ASSERT_THROW(bitsTagReader.readUnsignedBits32(1), CppRuntimeException);
+    }
+}
+
 TEST_F(BitStreamReaderTest, bitBufferConstructor)
 {
     const std::vector<uint8_t> data = {0xAE, 0xEA, 0x80};

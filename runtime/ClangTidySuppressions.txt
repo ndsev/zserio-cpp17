@@ -172,8 +172,8 @@ bugprone-use-after-move:test/zserio/VariantTest.cpp:211
 bugprone-use-after-move:test/zserio/VariantTest.cpp:237
 bugprone-use-after-move:test/zserio/VariantTest.cpp:247
 cppcoreguidelines-avoid-c-arrays:test/zserio/SpanTest.cpp:45
-cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:367
-cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:381
+cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:386
+cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:400
 cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/SpanTest.cpp:34
 cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/SpanTest.cpp:38
 cppcoreguidelines-pro-type-reinterpret-cast:test/zserio/SqliteConnectionTest.cpp:321
