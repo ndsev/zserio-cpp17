@@ -323,6 +323,39 @@ TEST_F(BitStreamWriterTest, writeBitBuffer)
     ASSERT_EQ(bitBufferBitSize + 8, m_dummyBufferWriter.getBitPosition()); // first byte is bit buffer size
 }
 
+TEST_F(BitStreamWriterTest, writeAlignedValuesUpToTheLastByte)
+{
+    const std::string_view stringValue = "zserio";
+    const std::array<uint8_t, 3> bytesValue = {0xAB, 0xCD, 0xEF};
+    const BitBuffer bitBufferValue(std::vector<uint8_t>{0x12, 0x34}, 16);
+    const auto writeValues = [&](BitStreamWriter& writer) {
+        // one byte before each value, then each value as its size in one byte followed by its bytes
+        writer.writeUnsignedBits32(0x01, 8);
+        writer.writeString(stringValue);
+        writer.writeUnsignedBits32(0x02, 8);
+        writer.writeBytes(bytesValue);
+        writer.writeUnsignedBits32(0x03, 8);
+        writer.writeBitBuffer(bitBufferValue);
+    };
+
+    const std::vector<uint8_t> expectedBuffer = {
+            0x01, 6, 'z', 's', 'e', 'r', 'i', 'o', 0x02, 3, 0xAB, 0xCD, 0xEF, 0x03, 16, 0x12, 0x34};
+    std::vector<uint8_t> buffer(expectedBuffer.size(), 0xFF);
+    BitStreamWriter writer(buffer.data(), buffer.size());
+    writeValues(writer);
+    ASSERT_EQ(writer.getBufferBitSize(), writer.getBitPosition());
+    ASSERT_EQ(expectedBuffer, buffer);
+
+    BitBuffer bitBuffer(expectedBuffer.size() * 8);
+    BitStreamWriter bitBufferWriter(bitBuffer);
+    writeValues(bitBufferWriter);
+    ASSERT_EQ(bitBuffer.getBitSize(), bitBufferWriter.getBitPosition());
+    ASSERT_EQ(BitBuffer(expectedBuffer), bitBuffer);
+
+    writeValues(m_dummyBufferWriter);
+    ASSERT_EQ(expectedBuffer.size() * 8, m_dummyBufferWriter.getBitPosition());
+}
+
 TEST_F(BitStreamWriterTest, hasWriteBuffer)
 {
     ASSERT_TRUE(m_externalBufferWriter.hasWriteBuffer());
