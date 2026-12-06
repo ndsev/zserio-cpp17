@@ -23,8 +23,8 @@ bugprone-exception-escape:src/zserio/Optional.h:225
 bugprone-use-after-move:src/zserio/Any.h:490
 
 # Specialization of std::hash is allowed.
-cert-dcl58-cpp:src/zserio/BitBuffer.h:609
-cert-dcl58-cpp:src/zserio/BitBuffer.h:621
+cert-dcl58-cpp:src/zserio/BitBuffer.h:610
+cert-dcl58-cpp:src/zserio/BitBuffer.h:622
 cert-dcl58-cpp:src/zserio/Extended.h:242
 cert-dcl58-cpp:src/zserio/Optional.h:1323
 cert-dcl58-cpp:src/zserio/Variant.h:606
@@ -81,8 +81,8 @@ cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator
 
 # The following is filtered out because bounds are checked naturally by implementation. Therefore method 'at'
 # would only bring the performance drop.
-cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:301
-cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:315
+cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:302
+cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:316
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:351
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:362
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:373
