@@ -211,7 +211,7 @@ TEST_F(OptionalArrayRecursionTest, readMaxDepth)
     // the team members of each team lead are one level
     const size_t numTeamLeads = 10;
     const Employee data = createTeamLeadChain(numTeamLeads);
-    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+    const auto bitBuffer = zserio::serialize(data);
 
     zserio::ReadLimits readLimits;
     readLimits.setMaxDepth(numTeamLeads);
@@ -226,7 +226,7 @@ TEST_F(OptionalArrayRecursionTest, readMaxDepth)
 TEST_F(OptionalArrayRecursionTest, readDefaultMaxDepth)
 {
     const Employee data = createTeamLeadChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
-    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+    const auto bitBuffer = zserio::serialize(data);
     Employee readData;
     zserio::deserialize(bitBuffer, readData);
     ASSERT_EQ(data, readData);
