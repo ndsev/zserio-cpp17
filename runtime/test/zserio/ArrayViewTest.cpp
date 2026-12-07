@@ -1082,6 +1082,53 @@ TEST(ArrayViewTest, arrayMemoryLimitSharedByPlainAndPackedArrays)
             CppRuntimeException);
 }
 
+TEST(ArrayViewTest, arrayZeroMemoryLimit)
+{
+    ReadLimits readLimits;
+    readLimits.setMemoryLimit(0);
+
+    // an empty array needs no memory
+    {
+        Vector<UInt32> rawArray;
+        ArrayView<const UInt32> array(rawArray);
+        BitBuffer buffer(detail::bitSizeOf<detail::ArrayType::AUTO>(array));
+        BitStreamWriter writer(buffer);
+        detail::write<detail::ArrayType::AUTO>(writer, array);
+
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        detail::read<detail::ArrayType::AUTO>(reader, readRawArray);
+        ASSERT_TRUE(readRawArray.empty());
+        ASSERT_EQ(0, reader.getMemoryUsed());
+    }
+
+    // a non-empty array is refused
+    {
+        Vector<UInt32> rawArray{1};
+        ArrayView<const UInt32> array(rawArray);
+        BitBuffer buffer(detail::bitSizeOf<detail::ArrayType::AUTO>(array));
+        BitStreamWriter writer(buffer);
+        detail::write<detail::ArrayType::AUTO>(writer, array);
+
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        ASSERT_THROW(detail::read<detail::ArrayType::AUTO>(reader, readRawArray), CppRuntimeException);
+    }
+
+    // a non-empty array of elements which occupy no bits is refused as well
+    {
+        Vector<EmptyTestObject> rawArray(1);
+        ArrayView<const EmptyTestObject> array(rawArray);
+        BitBuffer buffer(detail::bitSizeOf<detail::ArrayType::AUTO>(array));
+        BitStreamWriter writer(buffer);
+        detail::write<detail::ArrayType::AUTO>(writer, array);
+
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<EmptyTestObject> readRawArray;
+        ASSERT_THROW(detail::read<detail::ArrayType::AUTO>(reader, readRawArray), CppRuntimeException);
+    }
+}
+
 TEST(ArrayViewTest, arrayLengthBeyondBufferAndMemoryLimit)
 {
     // the length is passed by the caller and exceeds both the buffer and the memory limit
