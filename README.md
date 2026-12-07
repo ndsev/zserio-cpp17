@@ -237,6 +237,20 @@ zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObje
 zserio::View<SomeZserioObject> view = zserio::deserialize(bitBuffer, readLimits, someZserioObjectData);
 ```
 
+The limit belongs to one reader, and every reader starts with the whole limit. Each row of a SQLite table and
+each message of a service or pubsub is read by its own reader, so each of them gets the limit again, and the
+memory of all rows or messages which an application keeps adds up. The generated code creates these readers
+itself with the default limits; to lower what they may create, set lower defaults by the definitions below for
+the whole build. An application which knows its data should set a fixed limit for its own reads, for example
+derived from the size of the buffer it reads:
+
+```c++
+// memoryPerInputByte: the most memory per byte of input which the application's own data need
+zserio::ReadLimits readLimits;
+readLimits.setMemoryLimit(memoryPerInputByte * static_cast<uint64_t>(bitBuffer.getByteSize()));
+zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
+```
+
 The defaults can be set for a whole build by the following definitions. They must be the same in all
 translation units of the build, the Zserio C++17 runtime library included, because readers which the generated
 code creates itself (SQLite tables, services and pubsub) use them as well:
