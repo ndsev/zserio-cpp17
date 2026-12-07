@@ -1,5 +1,6 @@
 #include <array>
 #include <cstring>
+#include <limits>
 
 #include "gtest/gtest.h"
 #include "zserio/BitStreamWriter.h"
@@ -354,6 +355,27 @@ TEST_F(BitStreamWriterTest, writeAlignedValuesUpToTheLastByte)
 
     writeValues(m_dummyBufferWriter);
     ASSERT_EQ(expectedBuffer.size() * 8, m_dummyBufferWriter.getBitPosition());
+}
+
+TEST_F(BitStreamWriterTest, writeAlignedValuesAtTheLargestBitPosition)
+{
+    // byte-aligned position from which only the size of a value fits below the largest bit position
+    const size_t bitPosition = std::numeric_limits<size_t>::max() - 15;
+    const std::array<uint8_t, 1> bytesValue = {0xAB};
+    const BitBuffer bitBufferValue(std::vector<uint8_t>{0xAB}, 8);
+
+    m_dummyBufferWriter.setBitPosition(bitPosition);
+    m_dummyBufferWriter.writeString("");
+    ASSERT_EQ(bitPosition + 8, m_dummyBufferWriter.getBitPosition());
+
+    m_dummyBufferWriter.setBitPosition(bitPosition);
+    ASSERT_THROW(m_dummyBufferWriter.writeString("a"), CppRuntimeException);
+
+    m_dummyBufferWriter.setBitPosition(bitPosition);
+    ASSERT_THROW(m_dummyBufferWriter.writeBytes(bytesValue), CppRuntimeException);
+
+    m_dummyBufferWriter.setBitPosition(bitPosition);
+    ASSERT_THROW(m_dummyBufferWriter.writeBitBuffer(bitBufferValue), CppRuntimeException);
 }
 
 TEST_F(BitStreamWriterTest, hasWriteBuffer)

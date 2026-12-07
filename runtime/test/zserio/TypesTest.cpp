@@ -1137,6 +1137,7 @@ TEST(TypesTest, bitSizeOfSizedBytes)
     const VarSize maxNumBytes = (std::numeric_limits<BitSize>::max() - 40) / 8;
     EXPECT_EQ(536870906, maxNumBytes);
     EXPECT_EQ(UINT32_C(4294967288), detail::bitSizeOfSizedBytes(maxNumBytes));
+    ASSERT_THROW(detail::bitSizeOfSizedBytes(maxNumBytes + 1), CppRuntimeException);
 }
 
 TEST(TypesTest, bitSizeOfFloat)
