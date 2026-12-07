@@ -9,28 +9,18 @@
  * \file
  * Limits which bound the memory a single reader can create and the nesting depth it can read.
  *
- * The default limits can be set for a whole build by the following definitions.
+ * The default limits are compiled into the zserio runtime library. They can be set by the following
+ * definitions when the runtime library is built (see ReadLimits.cpp); other translation units do not need
+ * them and are not affected by them.
  *
  * - ZSERIO_READ_MEMORY_LIMIT_MIN    Minimum memory limit in bytes (default 64 MiB).
  * - ZSERIO_READ_MEMORY_LIMIT_FACTOR Memory limit as a multiple of the size of the read buffer (default 1024).
  * - ZSERIO_READ_MAX_DEPTH           Maximum nesting depth of recursive types (default 256).
  *
- * The memory definitions must be the same for all translation units of the build, including the zserio runtime
- * library. ZSERIO_READ_MAX_DEPTH is compiled into the zserio runtime library: it is set when the library is
- * built, other translation units are not affected by it.
- *
  * The default memory limit is the larger of both memory values. A value of 0 removes its part of the limit,
  * when both values are 0, the memory limit is switched off. ZSERIO_READ_MAX_DEPTH set to 0 switches the default
  * depth limit off.
  */
-
-#ifndef ZSERIO_READ_MEMORY_LIMIT_MIN
-    #define ZSERIO_READ_MEMORY_LIMIT_MIN 67108864ULL // 64 MiB
-#endif
-
-#ifndef ZSERIO_READ_MEMORY_LIMIT_FACTOR
-    #define ZSERIO_READ_MEMORY_LIMIT_FACTOR 1024ULL
-#endif
 
 namespace zserio
 {
@@ -73,10 +63,13 @@ constexpr uint64_t calcReadMemoryLimit(
 /**
  * Limits which bound the memory a single reader can create and the nesting depth it can read.
  *
- * Each array read charges its number of elements multiplied by the size of one element in memory against
- * the memory limit, once, before its first element is created. A read which would exceed the limit throws
- * CppRuntimeException. The charged amount is an estimate: the memory really used by the allocator can be two
- * or three times higher while an array grows.
+ * Each array read charges its number of elements multiplied by the size of one element in memory
+ * (sizeof) against the memory limit, once, before its first element is created. A read which would exceed
+ * the limit throws CppRuntimeException.
+ *
+ * The limit bounds how far reading can grow; it is not a budget of the memory really used. The charged amount
+ * is an estimate: elements which own heap memory, such as choices and unions, use more than their sizeof, and
+ * while an array grows, its old and its new memory exist at the same time.
  *
  * The amount charged only grows within one reader. Reading the same data again after the bit position was set
  * back charges it again.
@@ -98,11 +91,17 @@ public:
     /** Limit value which switches the limit off. */
     static constexpr uint64_t UNLIMITED = std::numeric_limits<uint64_t>::max();
 
-    /** Default minimum memory limit in bytes (see ZSERIO_READ_MEMORY_LIMIT_MIN). */
-    static constexpr uint64_t DEFAULT_MEMORY_LIMIT_MIN = ZSERIO_READ_MEMORY_LIMIT_MIN;
+    /**
+     * Default minimum memory limit in bytes, compiled into the runtime library
+     * (see ZSERIO_READ_MEMORY_LIMIT_MIN).
+     */
+    static const uint64_t DEFAULT_MEMORY_LIMIT_MIN;
 
-    /** Default memory limit factor for the read buffer size (see ZSERIO_READ_MEMORY_LIMIT_FACTOR). */
-    static constexpr uint64_t DEFAULT_MEMORY_LIMIT_FACTOR = ZSERIO_READ_MEMORY_LIMIT_FACTOR;
+    /**
+     * Default memory limit factor for the read buffer size, compiled into the runtime library
+     * (see ZSERIO_READ_MEMORY_LIMIT_FACTOR).
+     */
+    static const uint64_t DEFAULT_MEMORY_LIMIT_FACTOR;
 
     /**
      * Default maximum nesting depth of recursive types, compiled into the runtime library
@@ -118,12 +117,14 @@ public:
     /**
      * Sets a fixed memory limit which does not depend on the size of the read buffer.
      *
-     * \param memoryLimit Memory limit in bytes. UNLIMITED or 0 switch the limit off.
+     * \param memoryLimit Memory limit in bytes. Only UNLIMITED switches the limit off, 0 is a limit of 0 bytes
+     *                    which allows only empty arrays.
      */
     void setMemoryLimit(uint64_t memoryLimit)
     {
         m_memoryLimitMin = memoryLimit;
         m_memoryLimitFactor = 0;
+        m_isFixed = true;
     }
 
     /**
@@ -135,7 +136,8 @@ public:
      */
     uint64_t getMemoryLimit(size_t bufferByteSize) const
     {
-        return detail::calcReadMemoryLimit(m_memoryLimitMin, m_memoryLimitFactor, bufferByteSize);
+        return m_isFixed ? m_memoryLimitMin
+                         : detail::calcReadMemoryLimit(m_memoryLimitMin, m_memoryLimitFactor, bufferByteSize);
     }
 
     /**
@@ -162,6 +164,7 @@ public:
 private:
     uint64_t m_memoryLimitMin = DEFAULT_MEMORY_LIMIT_MIN;
     uint64_t m_memoryLimitFactor = DEFAULT_MEMORY_LIMIT_FACTOR;
+    bool m_isFixed = false;
     // the build definition switches the limit off by 0
     uint64_t m_maxDepth = (DEFAULT_MAX_DEPTH == 0) ? UNLIMITED : DEFAULT_MAX_DEPTH;
 };
