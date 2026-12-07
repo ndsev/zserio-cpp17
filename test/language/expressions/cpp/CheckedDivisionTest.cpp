@@ -5,12 +5,17 @@
 #include "expressions/checked_division/UNITS_LEFT.h"
 #include "expressions/checked_division/UNITS_PER_ITEM.h"
 #include "gtest/gtest.h"
+#include "zserio/RebindAlloc.h"
 #include "zserio/SerializeUtil.h"
 
 namespace expressions
 {
 namespace checked_division
 {
+
+using AllocatorType = CheckedDivision::allocator_type;
+template <typename T>
+using VectorType = zserio::Vector<T, zserio::RebindAlloc<AllocatorType, T>>;
 
 class CheckedDivisionTest : public ::testing::Test
 {
@@ -20,7 +25,7 @@ protected:
         CheckedDivision data;
         data.divisor = DIVISOR;
         data.total = TOTAL;
-        data.items = zserio::Vector<zserio::UInt8>{0x01, 0x02};
+        data.items = VectorType<zserio::UInt8>{0x01, 0x02};
         data.remainder = 0x07;
         data.bounded = TOTAL / DIVISOR;
         data.quotient.value = TOTAL / DIVISOR;

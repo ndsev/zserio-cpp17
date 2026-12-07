@@ -1750,7 +1750,7 @@ TEST_F(WithTypeInfoCodeTest, readRecursiveChoiceMaxDepth)
     data.emplace<RecursiveChoice::Tag::recursive>().push_back(middle);
     const zserio::Bool param1 = true;
     const zserio::Bool param2 = true;
-    const zserio::BitBuffer bitBuffer = zserio::serialize(data, param1, param2);
+    const auto bitBuffer = zserio::serialize(data, param1, param2);
 
     zserio::ReadLimits readLimits;
     readLimits.setMaxDepth(2);

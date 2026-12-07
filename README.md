@@ -69,8 +69,8 @@ generated code that might frequently trick people into making mistakes.
 The [Out of Memory Allocation Errors](#out-of-memory-allocation-errors) section talks about checks for invalid
 array size values.
 
-The [Read Limits](#read-limits) section describes the limits for the memory which reading can create and for the
-nesting depth of recursive types.
+The [Read Limits](#read-limits) section describes the limits for the memory which reading arrays can create and
+for the nesting depth of recursive types.
 
 The [Division in Expressions](#division-in-expressions) section explains how the generated code checks integer
 division and modulo by values which are read from the data.
@@ -208,6 +208,8 @@ bit size. Then for all kinds of arrays the initial array allocations is checked 
 constructor or passed directly to
 [`zserio::deserialize()`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/SerializeUtil_8h.html) functions.
 
+In addition, each reader limits how much memory reading arrays can create, see [Read Limits](#read-limits).
+
 Please note that even with this check C++17 Extension cannot always guarantee data validity if the incoming stream is
 corrupted. We recommend using checksums at the application level to defend against invalid data input.
 
@@ -218,7 +220,8 @@ to choose a suitable limit for your application!
 
 ### Read Limits
 
-Each reader limits the memory that reading can create and the nesting depth of recursive types that it reads.
+Each reader limits how much memory reading arrays can create and the nesting depth of recursive types that it
+reads.
 
 Before the first element of any array is read, the reader charges the number of elements multiplied by the size
 of one element in memory against its memory limit. A read which would exceed the limit throws
@@ -242,18 +245,36 @@ after `zserio::ArrayPreallocation` when both are given:
 ```c++
 zserio::ReadLimits readLimits;
 readLimits.setMemoryLimit(256 * 1024 * 1024); // fixed limit in bytes
-// readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // switches the limit off
+// readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // only UNLIMITED switches the limit off
 readLimits.setMaxDepth(1024); // maximum nesting depth of recursive types
-// readLimits.setMaxDepth(zserio::ReadLimits::UNLIMITED); // switches the limit off
+// readLimits.setMaxDepth(zserio::ReadLimits::UNLIMITED); // only UNLIMITED switches the limit off
 
 zserio::BitStreamReader reader(buffer, zserio::ArrayPreallocation(), readLimits);
 zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
 zserio::View<SomeZserioObject> view = zserio::deserialize(bitBuffer, readLimits, someZserioObjectData);
 ```
 
-The defaults can be set for a whole build by the following definitions. They must be the same in all
-translation units of the build, the Zserio C++17 runtime library included, because readers which the generated
-code creates itself (SQLite tables, services and pubsub) use them as well:
+The default grows with the size of the input, and the size of the input is chosen by the sender: a sender of
+a 1 MiB message can still make a reader create about 1 GiB. A service which accepts large messages from peers
+it does not fully trust should therefore set a fixed limit which fits its own data.
+
+The limit belongs to one reader, and every reader starts with the whole limit. Each row of a SQLite table and
+each message of a service or pubsub is read by its own reader, so each of them gets the limit again, and the
+memory of all rows or messages which an application keeps adds up. The generated code creates these readers
+itself with the default limits; to lower what they may create, set lower defaults by the definitions below
+when the runtime library is built. An application which knows its data should set a fixed limit for its own
+reads, for example derived from the size of the buffer it reads:
+
+```c++
+// memoryPerInputByte: the most memory per byte of input which the application's own data need
+zserio::ReadLimits readLimits;
+readLimits.setMemoryLimit(memoryPerInputByte * static_cast<uint64_t>(bitBuffer.getByteSize()));
+zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
+```
+
+The defaults are compiled into the Zserio C++17 runtime library. They can be set by the following definitions
+when the runtime library is built; other translation units do not need them and are not affected by them. The
+defaults apply to readers which the generated code creates itself (SQLite tables, services and pubsub) as well:
 
 | Definition | Default | Meaning |
 | ---------- | ------- | ------- |
@@ -262,11 +283,15 @@ code creates itself (SQLite tables, services and pubsub) use them as well:
 | `ZSERIO_READ_MAX_DEPTH` | `256` | Maximum nesting depth of recursive types |
 
 A value of 0 removes its part of the memory limit; when both memory values are 0, the memory limit is switched
-off. A maximum depth of 0 switches the depth limit off.
+off. This differs from `setMemoryLimit()`, where 0 is a limit of 0 bytes and only `zserio::ReadLimits::UNLIMITED`
+switches the limit off. In the same way, `ZSERIO_READ_MAX_DEPTH` set to 0 switches the depth limit off, while
+`setMaxDepth()` takes 0 as a limit of 0 levels which allows no recursive field to be read.
 
-Please note that the charged amount is an estimate. While an array grows, its old and its new memory exist
-at the same time, so the memory really used can be two to three times the charged amount. One reader charges
-every array it reads, also when the same data are read again after the bit position was set back.
+Please note that the limit bounds how far reading can grow; it is not a budget of the memory really used. The
+charged amount is an estimate: only the size of an element itself (`sizeof`) is charged, so elements which own
+heap memory, such as choices and unions, use more than they are charged, by a factor which depends on the
+schema. While an array grows, its old and its new memory also exist at the same time. One reader charges every
+array it reads, also when the same data are read again after the bit position was set back.
 
 The JSON reader applies the same maximum depth when it creates the value of a recursive field;
 [`zserio::JsonReader`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1BasicJsonReader.html)
