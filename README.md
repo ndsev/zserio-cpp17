@@ -69,7 +69,8 @@ generated code that might frequently trick people into making mistakes.
 The [Out of Memory Allocation Errors](#out-of-memory-allocation-errors) section talks about checks for invalid
 array size values.
 
-The [Read Limits](#read-limits) section describes the limit for the memory which reading can create.
+The [Read Limits](#read-limits) section describes the limit for the memory which reading packed arrays can
+create.
 
 The [How to Use the Development Build](#how-to-use-the-development-build) section outlines the procedure for
 using the latest C++17 generator via the current development build.
@@ -204,6 +205,8 @@ bit size. Then for all kinds of arrays the initial array allocations is checked 
 constructor or passed directly to
 [`zserio::deserialize()`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/SerializeUtil_8h.html) functions.
 
+In addition, each reader limits how much memory reading packed arrays can create, see [Read Limits](#read-limits).
+
 Please note that even with this check C++17 Extension cannot always guarantee data validity if the incoming stream is
 corrupted. We recommend using checksums at the application level to defend against invalid data input.
 
@@ -214,10 +217,10 @@ to choose a suitable limit for your application!
 
 ### Read Limits
 
-Each reader limits the memory that reading can create. Before the first element of a packed array is read,
-the reader charges the number of elements multiplied by the size of one element in memory against its memory
-limit. A read which would exceed the limit throws `zserio::CppRuntimeException` with the message
-"BitStreamReader: Memory limit exceeded while reading an array!".
+Each reader limits how much memory reading packed arrays can create. Before the first element of a packed
+array is read, the reader charges the number of elements multiplied by the size of one element in memory
+against its memory limit. A read which would exceed the limit throws `zserio::CppRuntimeException` with the
+message "BitStreamReader: Memory limit exceeded while reading an array!".
 
 By default, the memory limit is the larger of 64 MiB and 1024 times the size of the read buffer. It can be set
 by [`zserio::ReadLimits`](https://ndsev.github.io/zserio-cpp17/doc/runtime/latest/classzserio_1_1ReadLimits.html),
@@ -230,27 +233,35 @@ after `zserio::ArrayPreallocation` when both are given:
 ```c++
 zserio::ReadLimits readLimits;
 readLimits.setMemoryLimit(256 * 1024 * 1024); // fixed limit in bytes
-// readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // switches the limit off
+// readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // only UNLIMITED switches the limit off
 
 zserio::BitStreamReader reader(buffer, zserio::ArrayPreallocation(), readLimits);
 zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
 zserio::View<SomeZserioObject> view = zserio::deserialize(bitBuffer, readLimits, someZserioObjectData);
 ```
 
-The defaults can be set for a whole build by the following definitions. They must be the same in all
-translation units of the build, the Zserio C++17 runtime library included, because readers which the generated
-code creates itself (SQLite tables, services and pubsub) use them as well:
+The default grows with the size of the input, and the size of the input is chosen by the sender: a sender of
+a 1 MiB message can still make a reader create about 1 GiB. A service which accepts large messages from peers
+it does not fully trust should therefore set a fixed limit which fits its own data.
+
+The defaults are compiled into the Zserio C++17 runtime library. They can be set by the following definitions
+when the runtime library is built; other translation units do not need them and are not affected by them. The
+defaults apply to readers which the generated code creates itself (SQLite tables, services and pubsub) as well:
 
 | Definition | Default | Meaning |
 | ---------- | ------- | ------- |
 | `ZSERIO_READ_MEMORY_LIMIT_MIN` | `64 * 1024 * 1024` | Minimum memory limit in bytes |
 | `ZSERIO_READ_MEMORY_LIMIT_FACTOR` | `1024` | Memory limit as a multiple of the read buffer size |
 
-A value of 0 removes its part of the limit; when both values are 0, the memory limit is switched off.
+A value of 0 removes its part of the limit; when both values are 0, the memory limit is switched off. This
+differs from `setMemoryLimit()`, where 0 is a limit of 0 bytes and only `zserio::ReadLimits::UNLIMITED`
+switches the limit off.
 
-Please note that the charged amount is an estimate. While an array grows, its old and its new memory exist
-at the same time, so the memory really used can be two to three times the charged amount. One reader charges
-every array it reads, also when the same data are read again after the bit position was set back.
+Please note that the limit bounds how far reading can grow; it is not a budget of the memory really used. The
+charged amount is an estimate: only the size of an element itself (`sizeof`) is charged, so elements which own
+heap memory, such as choices and unions, use more than they are charged, by a factor which depends on the
+schema. While an array grows, its old and its new memory also exist at the same time. One reader charges every
+packed array it reads, also when the same data are read again after the bit position was set back.
 
 ### How to Use the Development Build
 
