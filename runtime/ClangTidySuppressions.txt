@@ -40,6 +40,12 @@ cppcoreguidelines-macro-usage:src/zserio/CppRuntimeVersion.h:8
 # These must be preprocessor defines because they allow to set the default read limits for a whole build.
 cppcoreguidelines-macro-usage:src/zserio/ReadLimits.h
 
+# This must be a preprocessor define to set the default maximum depth when the runtime library is built.
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:5
+
+# The test sets the same define outside of the runtime library to show that it does not change the default.
+cppcoreguidelines-macro-usage:test/zserio/ReadLimitsDefinitionsTest.cpp:3
+
 # This is necessary for convenient usage of CppRuntimeException.
 cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/CppRuntimeException.h:193
 

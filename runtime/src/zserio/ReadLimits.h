@@ -9,12 +9,15 @@
  * \file
  * Limits which bound the memory a single reader can create and the nesting depth it can read.
  *
- * The default limits can be set for a whole build by the following definitions. They must be the same for all
- * translation units of the build, including the zserio runtime library.
+ * The default limits can be set for a whole build by the following definitions.
  *
  * - ZSERIO_READ_MEMORY_LIMIT_MIN    Minimum memory limit in bytes (default 64 MiB).
  * - ZSERIO_READ_MEMORY_LIMIT_FACTOR Memory limit as a multiple of the size of the read buffer (default 1024).
  * - ZSERIO_READ_MAX_DEPTH           Maximum nesting depth of recursive types (default 256).
+ *
+ * The memory definitions must be the same for all translation units of the build, including the zserio runtime
+ * library. ZSERIO_READ_MAX_DEPTH is compiled into the zserio runtime library: it is set when the library is
+ * built, other translation units are not affected by it.
  *
  * The default memory limit is the larger of both memory values. A value of 0 removes its part of the limit,
  * when both values are 0, the memory limit is switched off. ZSERIO_READ_MAX_DEPTH set to 0 switches the default
@@ -27,10 +30,6 @@
 
 #ifndef ZSERIO_READ_MEMORY_LIMIT_FACTOR
     #define ZSERIO_READ_MEMORY_LIMIT_FACTOR 1024ULL
-#endif
-
-#ifndef ZSERIO_READ_MAX_DEPTH
-    #define ZSERIO_READ_MAX_DEPTH 256ULL
 #endif
 
 namespace zserio
@@ -105,8 +104,11 @@ public:
     /** Default memory limit factor for the read buffer size (see ZSERIO_READ_MEMORY_LIMIT_FACTOR). */
     static constexpr uint64_t DEFAULT_MEMORY_LIMIT_FACTOR = ZSERIO_READ_MEMORY_LIMIT_FACTOR;
 
-    /** Default maximum nesting depth of recursive types (see ZSERIO_READ_MAX_DEPTH). */
-    static constexpr uint64_t DEFAULT_MAX_DEPTH = ZSERIO_READ_MAX_DEPTH;
+    /**
+     * Default maximum nesting depth of recursive types, compiled into the runtime library
+     * (see ZSERIO_READ_MAX_DEPTH). A value of 0 switches the default depth limit off.
+     */
+    static const uint64_t DEFAULT_MAX_DEPTH;
 
     /**
      * Default constructor sets the default limits.
