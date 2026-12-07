@@ -1048,4 +1048,59 @@ TEST(ArrayViewTest, arrayMemoryLimitSharedByPlainAndPackedArrays)
             CppRuntimeException);
 }
 
+TEST(ArrayViewTest, arrayLengthBeyondBufferAndMemoryLimit)
+{
+    // the length is passed by the caller and exceeds both the buffer and the memory limit
+    const size_t readLength = 1000;
+
+    // elements of a constant bit size: the check against the buffer comes first
+    {
+        Vector<UInt32> rawArray{1, 2, 3};
+        ArrayView<const UInt32> array(rawArray);
+        BitBuffer buffer(detail::bitSizeOf<detail::ArrayType::NORMAL>(array));
+        BitStreamWriter writer(buffer);
+        detail::write<detail::ArrayType::NORMAL>(writer, array);
+
+        ReadLimits readLimits;
+        readLimits.setMemoryLimit(readLength * sizeof(UInt32) - 1);
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<UInt32> readRawArray;
+        try
+        {
+            detail::read<detail::ArrayType::NORMAL>(reader, readRawArray, readLength);
+            FAIL() << "Expected CppRuntimeException!";
+        }
+        catch (const CppRuntimeException& exception)
+        {
+            ASSERT_STREQ("ArrayView: Array size exceeds available buffer!", exception.what());
+        }
+        ASSERT_EQ(0, reader.getMemoryUsed());
+    }
+
+    // elements of a variable bit size: only the memory limit can refuse the length before reading
+    {
+        Vector<TestObject> rawArray{TestObject{0xAB}, TestObject{0xCD}, TestObject{0xEF}};
+        ArrayView<const TestObject> array(rawArray);
+        BitBuffer buffer(detail::bitSizeOf<detail::ArrayType::NORMAL>(array));
+        BitStreamWriter writer(buffer);
+        detail::write<detail::ArrayType::NORMAL>(writer, array);
+
+        ReadLimits readLimits;
+        readLimits.setMemoryLimit(readLength * sizeof(TestObject) - 1);
+        BitStreamReader reader(buffer, ArrayPreallocation(), readLimits);
+        Vector<TestObject> readRawArray;
+        try
+        {
+            detail::read<detail::ArrayType::NORMAL>(reader, readRawArray, readLength);
+            FAIL() << "Expected CppRuntimeException!";
+        }
+        catch (const CppRuntimeException& exception)
+        {
+            ASSERT_STREQ("BitStreamReader: Memory limit exceeded while reading an array!", exception.what());
+        }
+        ASSERT_TRUE(readRawArray.empty());
+        ASSERT_EQ(0, reader.getMemoryUsed());
+    }
+}
+
 } // namespace zserio
