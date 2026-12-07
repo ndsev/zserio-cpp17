@@ -107,7 +107,7 @@ TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readMaxDepth)
     // the array of each union is one level
     const size_t numNestedUnions = 10;
     TestUnion data = createUnionChain(numNestedUnions);
-    const zserio::BitBuffer bitBuffer = zserio::serialize(zserio::View(data));
+    const auto bitBuffer = zserio::serialize(zserio::View(data));
 
     zserio::ReadLimits readLimits;
     readLimits.setMaxDepth(numNestedUnions);
@@ -130,7 +130,7 @@ TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readMaxDepth)
 TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readDefaultMaxDepth)
 {
     TestUnion data = createUnionChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
-    const zserio::BitBuffer bitBuffer = zserio::serialize(zserio::View(data));
+    const auto bitBuffer = zserio::serialize(zserio::View(data));
     TestUnion readData;
     zserio::deserialize(bitBuffer, readData);
     ASSERT_EQ(data, readData);

@@ -148,7 +148,7 @@ TEST_F(AutoArrayStructRecursionTest, readMaxDepth)
     // the array of each object is one level, also the empty array of the last one
     const size_t numNestedObjects = 10;
     const AutoArrayRecursion data = createChain(numNestedObjects);
-    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+    const auto bitBuffer = zserio::serialize(data);
 
     zserio::ReadLimits readLimits;
     readLimits.setMaxDepth(numNestedObjects + 1);
@@ -163,7 +163,7 @@ TEST_F(AutoArrayStructRecursionTest, readMaxDepth)
 TEST_F(AutoArrayStructRecursionTest, readDefaultMaxDepth)
 {
     const AutoArrayRecursion data = createChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH) - 1);
-    const zserio::BitBuffer bitBuffer = zserio::serialize(data);
+    const auto bitBuffer = zserio::serialize(data);
     AutoArrayRecursion readData;
     zserio::deserialize(bitBuffer, readData);
     ASSERT_EQ(data, readData);

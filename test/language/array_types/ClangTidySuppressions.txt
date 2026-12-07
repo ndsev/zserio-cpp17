@@ -1,4 +1,5 @@
 bugprone-exception-escape::gen/array_types/templated_auto_array/Templated.h
+bugprone-exception-escape:gen/array_types/auto_array_empty_compounds/DisabledFieldsStruct.h
 bugprone-exception-escape:gen/array_types/packed_auto_array_empty_compounds/EmptyChoice.h
 bugprone-exception-escape:gen/array_types/packed_auto_array_empty_compounds/EmptyUnion.h
 bugprone-exception-escape:gen/array_types/packed_auto_array_empty_compounds/Main.h
