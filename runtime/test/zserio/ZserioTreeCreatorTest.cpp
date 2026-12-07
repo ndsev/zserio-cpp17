@@ -469,6 +469,20 @@ TEST(ZserioTreeCreatorTest, createRecursiveObjectUnlimited)
     ASSERT_TRUE(reflectable);
 }
 
+TEST(ZserioTreeCreatorTest, recursiveObjectZeroMaxDepth)
+{
+    ReadLimits readLimits;
+    readLimits.setMaxDepth(0);
+    ZserioTreeCreator creator(typeInfo<CreatorRecursive>(), std::allocator<uint8_t>(), readLimits);
+    creator.beginRoot();
+    creator.setValue("value", 13);
+    ASSERT_THROW(creator.beginCompound("nested"), CppRuntimeException);
+    ASSERT_THROW(creator.beginArray("children"), CppRuntimeException);
+    IReflectableDataPtr reflectable = creator.endRoot();
+    ASSERT_TRUE(reflectable);
+    ASSERT_EQ(13, reflectable->getField("value")->getUInt32());
+}
+
 TEST(ZserioTreeCreatorTest, recursiveObjectMaxDepth)
 {
     ReadLimits readLimits;

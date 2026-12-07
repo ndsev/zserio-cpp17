@@ -246,6 +246,7 @@ set(ZSERIO_CPP17_RUNTIME_TEST_SRCS
     zserio/OutOfRangeExceptionTest.cpp
     zserio/ParsingInfoTest.cpp
     zserio/PubsubExceptionTest.cpp
+    zserio/ReadLimitsDefinitionsTest.cpp
     zserio/ReadLimitsTest.cpp
     zserio/ReflectableDataTest.cpp
     zserio/ReflectableUtilTest.cpp
