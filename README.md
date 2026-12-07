@@ -241,16 +241,18 @@ zserio::ReadLimits readLimits;
 readLimits.setMemoryLimit(256 * 1024 * 1024); // fixed limit in bytes
 // readLimits.setMemoryLimit(zserio::ReadLimits::UNLIMITED); // switches the limit off
 readLimits.setMaxDepth(1024); // maximum nesting depth of recursive types
-// readLimits.setMaxDepth(zserio::ReadLimits::UNLIMITED); // switches the limit off
+// readLimits.setMaxDepth(zserio::ReadLimits::UNLIMITED); // only UNLIMITED switches the limit off
 
 zserio::BitStreamReader reader(buffer, zserio::ArrayPreallocation(), readLimits);
 zserio::DataView<SomeZserioObject> dataView = zserio::deserialize<SomeZserioObject>(bitBuffer, readLimits);
 zserio::View<SomeZserioObject> view = zserio::deserialize(bitBuffer, readLimits, someZserioObjectData);
 ```
 
-The defaults can be set for a whole build by the following definitions. They must be the same in all
-translation units of the build, the Zserio C++17 runtime library included, because readers which the generated
-code creates itself (SQLite tables, services and pubsub) use them as well:
+The defaults can be set for a whole build by the following definitions. The memory definitions must be the same
+in all translation units of the build, the Zserio C++17 runtime library included, because readers which the
+generated code creates itself (SQLite tables, services and pubsub) use them as well. The default maximum depth
+is compiled into the Zserio C++17 runtime library: `ZSERIO_READ_MAX_DEPTH` is set when the runtime library is
+built, other translation units do not need it and are not affected by it.
 
 | Definition | Default | Meaning |
 | ---------- | ------- | ------- |
@@ -259,7 +261,9 @@ code creates itself (SQLite tables, services and pubsub) use them as well:
 | `ZSERIO_READ_MAX_DEPTH` | `256` | Maximum nesting depth of recursive types |
 
 A value of 0 removes its part of the memory limit; when both memory values are 0, the memory limit is switched
-off. A maximum depth of 0 switches the depth limit off.
+off. In the same way, `ZSERIO_READ_MAX_DEPTH` set to 0 switches the depth limit off, while `setMaxDepth()` takes
+0 as a limit of 0 levels which allows no recursive field to be read; only `zserio::ReadLimits::UNLIMITED`
+switches a set maximum depth off.
 
 Please note that the charged amount is an estimate. While an array grows, its old and its new memory exist
 at the same time, so the memory really used can be two to three times the charged amount. One reader charges
