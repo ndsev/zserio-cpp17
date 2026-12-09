@@ -1,4 +1,7 @@
+#include <fstream>
 #include <limits>
+#include <sstream>
+#include <string>
 
 #include "expressions/checked_division/CheckedDivision.h"
 #include "expressions/checked_division/NEGATED_HALF_UNITS.h"
@@ -240,6 +243,112 @@ TEST(CheckedDivisionWideTest, wideOperands)
     WideOperands readData;
     zserio::deserialize(bitBuffer, readData);
     ASSERT_EQ(data, readData);
+}
+
+// The values above are the same with the plain and with the checked operators, so these tests read the
+// generated sources to see that a divisor read from the data goes through the checked call. The test runs in
+// the build directory, where the generated sources of this suite are.
+class CheckedDivisionGeneratedCodeTest : public ::testing::Test
+{
+protected:
+    static std::string readGeneratedFile(const std::string& fileName)
+    {
+        std::ifstream file(GENERATED_DIRECTORY + fileName, std::ios::binary);
+        EXPECT_TRUE(file.is_open()) << GENERATED_DIRECTORY << fileName;
+        std::stringstream stream;
+        stream << file.rdbuf();
+        std::string text = stream.str();
+        // the generated text has the line endings of the templates, which a checkout on Windows can change
+        std::string::size_type position = 0;
+        while ((position = text.find('\r', position)) != std::string::npos)
+        {
+            text.erase(position, 1);
+        }
+
+        return text;
+    }
+
+    static std::string functionBody(const std::string& text, const std::string& signature)
+    {
+        const std::string::size_type start = text.find(signature);
+        if (start == std::string::npos)
+        {
+            return std::string();
+        }
+
+        const std::string::size_type end = text.find("\n}", start);
+
+        return text.substr(start, end - start);
+    }
+
+    static constexpr const char* GENERATED_DIRECTORY = "language/expressions/gen/expressions/checked_division/";
+};
+
+TEST_F(CheckedDivisionGeneratedCodeTest, functionsCallCheckedDivision)
+{
+    const std::string text = readGeneratedFile("CheckedDivision.cpp");
+    const std::string prefix = "View<::expressions::checked_division::CheckedDivision>::";
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "divide32() const")
+                    .find("::zserio::detail::checkedDivide(dividend32(), divisor32())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "modulo32() const")
+                    .find("::zserio::detail::checkedModulo(dividend32(), divisor32())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "divide64() const")
+                    .find("::zserio::detail::checkedDivide(dividend64(), divisor64())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "modulo64() const")
+                    .find("::zserio::detail::checkedModulo(dividend64(), divisor64())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "divideU64() const")
+                    .find("::zserio::detail::checkedDivide(dividendU64(), divisor())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "moduloU64() const")
+                    .find("::zserio::detail::checkedModulo(dividendU64(), divisor())"));
+}
+
+TEST_F(CheckedDivisionGeneratedCodeTest, readCallsCheckedDivision)
+{
+    const std::string text = readGeneratedFile("CheckedDivision.cpp");
+    const std::string read = functionBody(text,
+            "View<::expressions::checked_division::CheckedDivision> "
+            "ObjectTraits<::expressions::checked_division::CheckedDivision>::read(");
+    ASSERT_NE(std::string::npos,
+            read.find("detail::read<ArrayType::NORMAL>(reader, data.items, "
+                      "static_cast<size_t>(::zserio::detail::checkedDivide(view.total(), view.divisor())))"));
+    ASSERT_NE(std::string::npos,
+            read.find("if (::zserio::detail::checkedModulo(view.total(), view.divisor()) != 0)"));
+    ASSERT_NE(std::string::npos,
+            read.find("view.bounded() <= ::zserio::detail::checkedDivide(view.total(), view.divisor())"));
+    ASSERT_NE(std::string::npos,
+            read.find(
+                    "static_cast<uint8_t>(::zserio::detail::checkedModulo(view.total(), view.divisor()) + 1)"));
+}
+
+TEST_F(CheckedDivisionGeneratedCodeTest, wideOperandsCallCheckedDivision)
+{
+    const std::string text = readGeneratedFile("WideOperands.cpp");
+    const std::string prefix = "View<::expressions::checked_division::WideOperands>::";
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "divideVarint() const")
+                    .find("::zserio::detail::checkedDivide(dividendVarint(), divisorVarint())"));
+    ASSERT_NE(std::string::npos,
+            functionBody(text, prefix + "moduloUInt64Bits() const")
+                    .find("::zserio::detail::checkedModulo(dividendUInt64Bits(), divisorUInt64Bits())"));
+}
+
+TEST_F(CheckedDivisionGeneratedCodeTest, constantsKeepPlainOperator)
+{
+    const std::string unitsPerItem = readGeneratedFile("UNITS_PER_ITEM.h");
+    ASSERT_NE(std::string::npos, unitsPerItem.find("::expressions::checked_division::NUM_UNITS / ("));
+    ASSERT_EQ(std::string::npos, unitsPerItem.find("checkedDivide"));
+
+    const std::string negatedUnits = readGeneratedFile("NEGATED_UNITS.h");
+    ASSERT_NE(std::string::npos,
+            negatedUnits.find(
+                    "::expressions::checked_division::NUM_UNITS / ::expressions::checked_division::MINUS_ONE"));
+    ASSERT_EQ(std::string::npos, negatedUnits.find("checkedDivide"));
 }
 
 } // namespace checked_division
