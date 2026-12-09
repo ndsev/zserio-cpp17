@@ -42,9 +42,9 @@ cppcoreguidelines-avoid-c-arrays:src/zserio/Span.h:174
 cppcoreguidelines-macro-usage:src/zserio/CppRuntimeVersion.h:8
 
 # These must be preprocessor defines to set the default read limits when the runtime library is built.
-cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:7
-cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:11
-cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:15
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:8
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:12
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:17
 
 # The test sets the same defines outside of the runtime library to show that they do not change the defaults.
 cppcoreguidelines-macro-usage:test/zserio/ReadLimitsDefinitionsTest.cpp:3

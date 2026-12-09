@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 
 #include "gtest/gtest.h"
@@ -228,7 +229,9 @@ TEST_F(OptionalRecursionTest, readMaxDepth)
 
 TEST_F(OptionalRecursionTest, readDefaultMaxDepth)
 {
-    const Block data = createBlockChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    const Block data = createBlockChain(
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300)));
     const zserio::UInt8 byteCount = 1;
     const auto bitBuffer = zserio::serialize(data, byteCount);
     Block readData;
