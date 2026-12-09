@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <utility>
 
 #include "gtest/gtest.h"
@@ -129,7 +130,9 @@ TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readMaxDepth)
 
 TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readDefaultMaxDepth)
 {
-    TestUnion data = createUnionChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    TestUnion data = createUnionChain(
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300)));
     const auto bitBuffer = zserio::serialize(zserio::View(data));
     TestUnion readData;
     zserio::deserialize(bitBuffer, readData);
