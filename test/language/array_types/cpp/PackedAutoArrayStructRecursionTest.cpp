@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <utility>
 
 #include "array_types/packed_auto_array_struct_recursion/PackedAutoArrayRecursion.h"
@@ -204,8 +205,21 @@ TEST_F(PackedAutoArrayStructRecursionTest, readMaxDepth)
 
 TEST_F(PackedAutoArrayStructRecursionTest, readDefaultMaxDepth)
 {
-    const PackedAutoArrayRecursion data =
-            createChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH) - 1);
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    const size_t numLevels =
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300));
+    if (numLevels == 0)
+    {
+        // a default of 0 levels allows no array of the type, not even an empty one
+        const PackedAutoArrayRecursion leaf = createChain(0);
+        const auto bitBuffer = zserio::serialize(leaf);
+        PackedAutoArrayRecursion readData;
+        ASSERT_THROW(zserio::deserialize(bitBuffer, readData), zserio::CppRuntimeException);
+        return;
+    }
+
+    // the empty array of the last object is a level as well
+    const PackedAutoArrayRecursion data = createChain(numLevels - 1);
     const auto bitBuffer = zserio::serialize(data);
     PackedAutoArrayRecursion readData;
     zserio::deserialize(bitBuffer, readData);
