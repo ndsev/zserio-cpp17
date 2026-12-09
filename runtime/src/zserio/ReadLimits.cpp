@@ -11,15 +11,26 @@
     #define ZSERIO_READ_MEMORY_LIMIT_FACTOR 1024ULL
 #endif
 
+// the maximum number of levels, 0 included, or -1 for no limit; any other value gives the built-in default
 #ifndef ZSERIO_READ_MAX_DEPTH
-    #define ZSERIO_READ_MAX_DEPTH 256ULL
+    #define ZSERIO_READ_MAX_DEPTH 256
 #endif
 
 namespace zserio
 {
 
+namespace
+{
+
+// -1 is signed, the definition is converted explicitly so that no sign conversion is left to the compiler; the
+// constant is evaluated at compile time, so that the default is set before any static initialization uses it
+constexpr uint64_t DEFAULT_MAX_DEPTH_VALUE = detail::calcDefaultReadLimit(
+        static_cast<int64_t>(ZSERIO_READ_MAX_DEPTH), ReadLimits::BUILTIN_MAX_DEPTH);
+
+} // namespace
+
 const uint64_t ReadLimits::DEFAULT_MEMORY_LIMIT_MIN = ZSERIO_READ_MEMORY_LIMIT_MIN;
 const uint64_t ReadLimits::DEFAULT_MEMORY_LIMIT_FACTOR = ZSERIO_READ_MEMORY_LIMIT_FACTOR;
-const uint64_t ReadLimits::DEFAULT_MAX_DEPTH = ZSERIO_READ_MAX_DEPTH;
+const uint64_t ReadLimits::DEFAULT_MAX_DEPTH = DEFAULT_MAX_DEPTH_VALUE;
 
 } // namespace zserio

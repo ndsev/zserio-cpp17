@@ -18,8 +18,10 @@
  * - ZSERIO_READ_MAX_DEPTH           Maximum nesting depth of recursive types (default 256).
  *
  * The default memory limit is the larger of both memory values. A value of 0 removes its part of the limit,
- * when both values are 0, the memory limit is switched off. ZSERIO_READ_MAX_DEPTH set to 0 switches the default
- * depth limit off.
+ * when both values are 0, the memory limit is switched off.
+ *
+ * ZSERIO_READ_MAX_DEPTH is the maximum number of levels, 0 included; -1 switches the depth limit off. Any other
+ * value is ignored and the built-in default of 256 levels applies.
  */
 
 namespace zserio
@@ -56,6 +58,22 @@ constexpr uint64_t calcReadMemoryLimit(
     }
 
     return (relativeLimit > memoryLimitMin) ? relativeLimit : memoryLimitMin;
+}
+
+/**
+ * Converts the value of a read limit build definition (ZSERIO_READ_MAX_DEPTH) to the default value of its
+ * limit.
+ *
+ * \param value Value of the build definition: the value of the limit, 0 included, or -1 for no limit.
+ * \param builtinValue Value of the limit to use for any other value.
+ *
+ * \return Default value of the limit, the maximum value of uint64_t for -1.
+ */
+constexpr uint64_t calcDefaultReadLimit(int64_t value, uint64_t builtinValue) noexcept
+{
+    return (value == -1)
+            ? std::numeric_limits<uint64_t>::max()
+            : ((value < 0) ? builtinValue : static_cast<uint64_t>(value));
 }
 
 } // namespace detail
@@ -105,9 +123,12 @@ public:
 
     /**
      * Default maximum nesting depth of recursive types, compiled into the runtime library
-     * (see ZSERIO_READ_MAX_DEPTH). A value of 0 switches the default depth limit off.
+     * (see ZSERIO_READ_MAX_DEPTH). UNLIMITED when the runtime library was built with -1.
      */
     static const uint64_t DEFAULT_MAX_DEPTH;
+
+    /** Built-in default maximum nesting depth, used when ZSERIO_READ_MAX_DEPTH has no valid value. */
+    static constexpr uint64_t BUILTIN_MAX_DEPTH = 256;
 
     /**
      * Default constructor sets the default limits.
@@ -165,8 +186,7 @@ private:
     uint64_t m_memoryLimitMin = DEFAULT_MEMORY_LIMIT_MIN;
     uint64_t m_memoryLimitFactor = DEFAULT_MEMORY_LIMIT_FACTOR;
     bool m_isFixed = false;
-    // the build definition switches the limit off by 0
-    uint64_t m_maxDepth = (DEFAULT_MAX_DEPTH == 0) ? UNLIMITED : DEFAULT_MAX_DEPTH;
+    uint64_t m_maxDepth = DEFAULT_MAX_DEPTH;
 };
 
 } // namespace zserio

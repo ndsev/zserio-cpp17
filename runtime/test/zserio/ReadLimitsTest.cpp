@@ -11,6 +11,7 @@ TEST(ReadLimitsTest, defaultValues)
     ASSERT_EQ(UINT64_C(64) * 1024 * 1024, ReadLimits::DEFAULT_MEMORY_LIMIT_MIN);
     ASSERT_EQ(UINT64_C(1024), ReadLimits::DEFAULT_MEMORY_LIMIT_FACTOR);
     ASSERT_EQ(UINT64_C(256), ReadLimits::DEFAULT_MAX_DEPTH);
+    ASSERT_EQ(UINT64_C(256), ReadLimits::BUILTIN_MAX_DEPTH);
     ASSERT_EQ(std::numeric_limits<uint64_t>::max(), ReadLimits::UNLIMITED);
 }
 
@@ -42,6 +43,31 @@ TEST(ReadLimitsTest, setMemoryLimit)
     readLimits.setMemoryLimit(0);
     ASSERT_EQ(0, readLimits.getMemoryLimit(0));
     ASSERT_EQ(0, readLimits.getMemoryLimit(1024 * 1024));
+}
+
+TEST(ReadLimitsTest, calcDefaultReadLimit)
+{
+    // the value of the limit, 0 included
+    ASSERT_EQ(0, detail::calcDefaultReadLimit(0, 256));
+    ASSERT_EQ(1, detail::calcDefaultReadLimit(1, 256));
+    ASSERT_EQ(1024, detail::calcDefaultReadLimit(1024, 256));
+    ASSERT_EQ(static_cast<uint64_t>(std::numeric_limits<int64_t>::max()),
+            detail::calcDefaultReadLimit(std::numeric_limits<int64_t>::max(), 256));
+
+    // -1 switches the limit off
+    ASSERT_EQ(ReadLimits::UNLIMITED, detail::calcDefaultReadLimit(-1, 256));
+
+    // any other value gives the built-in default
+    ASSERT_EQ(256, detail::calcDefaultReadLimit(-2, 256));
+    ASSERT_EQ(256, detail::calcDefaultReadLimit(std::numeric_limits<int64_t>::min(), 256));
+}
+
+TEST(ReadLimitsTest, calcDefaultReadLimitConstexpr)
+{
+    static_assert(detail::calcDefaultReadLimit(0, 256) == 0);
+    static_assert(detail::calcDefaultReadLimit(-1, 256) == ReadLimits::UNLIMITED);
+    static_assert(detail::calcDefaultReadLimit(-2, 256) == 256);
+    static_assert(noexcept(detail::calcDefaultReadLimit(1, 256)));
 }
 
 TEST(ReadLimitsTest, defaultMaxDepth)
