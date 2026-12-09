@@ -12,6 +12,9 @@ TEST(StringTest, bitSizeOf)
     const size_t testStringLength = static_cast<size_t>(1U << 7U);
     std::string testString(testStringLength, '\xAB');
     EXPECT_EQ((2 + testStringLength) * 8, detail::bitSizeOf(testString));
+
+    EXPECT_EQ(8, detail::bitSizeOf(std::string()));
+    EXPECT_EQ((2 + testStringLength) * 8, detail::initializeOffsets(testString, 3));
 }
 
 } // namespace zserio

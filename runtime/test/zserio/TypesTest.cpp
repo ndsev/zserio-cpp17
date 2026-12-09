@@ -1122,6 +1122,24 @@ TEST(TypesTest, bitSizeOfVarSize)
     ASSERT_THROW(detail::bitSizeOf(VarSize(outOfRangeValue)), CppRuntimeException);
 }
 
+TEST(TypesTest, bitSizeOfSizedBytes)
+{
+    EXPECT_EQ(8, detail::bitSizeOfSizedBytes(VarSize(0)));
+    EXPECT_EQ(8 + 8, detail::bitSizeOfSizedBytes(VarSize(1)));
+
+    EXPECT_EQ(8 + ((1U << 7U) - 1) * 8, detail::bitSizeOfSizedBytes(VarSize((1U << 7U) - 1)));
+    EXPECT_EQ(16 + (1U << 7U) * 8, detail::bitSizeOfSizedBytes(VarSize(1U << 7U)));
+
+    EXPECT_EQ(32 + ((1U << 28U) - 1) * 8, detail::bitSizeOfSizedBytes(VarSize((1U << 28U) - 1)));
+    EXPECT_EQ(40 + (1U << 28U) * 8U, detail::bitSizeOfSizedBytes(VarSize(1U << 28U)));
+
+    // the largest size whose bit size fits into BitSize
+    const VarSize maxNumBytes = (std::numeric_limits<BitSize>::max() - 40) / 8;
+    EXPECT_EQ(536870906, maxNumBytes);
+    EXPECT_EQ(UINT32_C(4294967288), detail::bitSizeOfSizedBytes(maxNumBytes));
+    ASSERT_THROW(detail::bitSizeOfSizedBytes(maxNumBytes + 1), CppRuntimeException);
+}
+
 TEST(TypesTest, bitSizeOfFloat)
 {
     EXPECT_EQ(16, detail::bitSizeOf(Float16()));

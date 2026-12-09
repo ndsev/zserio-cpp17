@@ -1,9 +1,11 @@
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string_view>
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "zserio/ArrayView.h"
 #include "zserio/BitPositionUtil.h"
 #include "zserio/ConstraintException.h"
 #include "zserio/SerializeUtil.h"
@@ -68,6 +70,41 @@ struct SimpleParameterizedStructure
     zserio::UInt8 numberB;
     zserio::UInt7 numberC;
     zserio::UInt6 numberD;
+};
+
+struct PackedArrayStructure
+{
+    using allocator_type = std::allocator<uint8_t>;
+
+    PackedArrayStructure() noexcept :
+            PackedArrayStructure(allocator_type())
+    {}
+
+    explicit PackedArrayStructure(const allocator_type&) noexcept :
+            values()
+    {}
+
+    explicit PackedArrayStructure(zserio::Vector<zserio::UInt32> values_) :
+            values(std::move(values_))
+    {}
+
+    zserio::Vector<zserio::UInt32> values;
+};
+
+// records the memory limit of the reader it is read from
+struct ReadLimitsRecorder
+{
+    using allocator_type = std::allocator<uint8_t>;
+
+    ReadLimitsRecorder() noexcept :
+            ReadLimitsRecorder(allocator_type())
+    {}
+
+    explicit ReadLimitsRecorder(const allocator_type&) noexcept :
+            memoryLimit()
+    {}
+
+    uint64_t memoryLimit;
 };
 
 } // namespace
@@ -268,6 +305,89 @@ struct ObjectTraits<SimpleParameterizedStructure>
         endBitPosition += detail::bitSizeOf(view.numberD());
 
         return endBitPosition - bitPosition;
+    }
+};
+
+} // namespace detail
+
+template <>
+class View<PackedArrayStructure>
+{
+public:
+    explicit View(const PackedArrayStructure& data) noexcept :
+            m_data(data)
+    {}
+
+    ArrayView<const UInt32> values() const
+    {
+        return ArrayView<const UInt32>(m_data.values);
+    }
+
+    const PackedArrayStructure& zserioData() const
+    {
+        return m_data;
+    }
+
+private:
+    const PackedArrayStructure& m_data;
+};
+
+namespace detail
+{
+
+template <>
+struct ObjectTraits<PackedArrayStructure>
+{
+    static void validate(const zserio::View<PackedArrayStructure>&, std::string_view)
+    {}
+
+    static void write(zserio::BitStreamWriter& writer, const zserio::View<PackedArrayStructure>& view)
+    {
+        detail::writePacked<detail::ArrayType::AUTO>(writer, view.values());
+    }
+
+    static View<PackedArrayStructure> read(zserio::BitStreamReader& reader, PackedArrayStructure& data)
+    {
+        View<PackedArrayStructure> view(data);
+        detail::readPacked<detail::ArrayType::AUTO>(reader, data.values);
+        return view;
+    }
+
+    static BitSize bitSizeOf(const zserio::View<PackedArrayStructure>& view, BitSize bitPosition)
+    {
+        return detail::bitSizeOfPacked<detail::ArrayType::AUTO>(view.values(), bitPosition);
+    }
+};
+
+} // namespace detail
+
+template <>
+class View<ReadLimitsRecorder>
+{
+public:
+    explicit View(const ReadLimitsRecorder& data) noexcept :
+            m_data(data)
+    {}
+
+    uint64_t memoryLimit() const
+    {
+        return m_data.memoryLimit;
+    }
+
+private:
+    const ReadLimitsRecorder& m_data;
+};
+
+namespace detail
+{
+
+template <>
+struct ObjectTraits<ReadLimitsRecorder>
+{
+    static View<ReadLimitsRecorder> read(zserio::BitStreamReader& reader, ReadLimitsRecorder& data)
+    {
+        data.memoryLimit = reader.getMemoryLimit();
+        return View<ReadLimitsRecorder>(data);
     }
 };
 
@@ -620,6 +740,303 @@ TEST(SerializeUtilTest, deserializeParameterizedData)
     const View<SimpleParameterizedStructure> view2 = deserialize<SimpleParameterizedStructure>(
             bitBuffer, ArrayPreallocation(1024), simpleParameterizedStructure2, upperLimitD);
     ASSERT_EQ(view2, view);
+}
+
+TEST(SerializeUtilTest, deserializeParameterizedDataWithReadLimits)
+{
+    const std::array<uint8_t, 6> buffer = {0xE0, 0x00, 0x60, 0x07, 0xFE, 0x08};
+    const BitBuffer bitBuffer(buffer, 45);
+    const UInt6 upperLimitD = 0x0F;
+    ReadLimits readLimits;
+    readLimits.setMemoryLimit(1);
+
+    SimpleParameterizedStructure simpleParameterizedStructure;
+    const View<SimpleParameterizedStructure> view =
+            deserialize(bitBuffer, readLimits, simpleParameterizedStructure, upperLimitD);
+    ASSERT_EQ(0x07, simpleParameterizedStructure.numberA);
+    ASSERT_EQ(0x01, simpleParameterizedStructure.numberD);
+    ASSERT_EQ(0x0F, view.upperLimitD());
+
+    SimpleParameterizedStructure simpleParameterizedStructure2;
+    const View<SimpleParameterizedStructure> view2 = deserialize(
+            bitBuffer, ArrayPreallocation(1024), readLimits, simpleParameterizedStructure2, upperLimitD);
+    ASSERT_EQ(view2, view);
+
+    const DataView<SimpleParameterizedStructure> dataView =
+            deserialize<SimpleParameterizedStructure>(bitBuffer, readLimits, upperLimitD);
+    ASSERT_EQ(dataView, view);
+
+    const DataView<SimpleParameterizedStructure> dataView2 = deserialize<SimpleParameterizedStructure>(
+            bitBuffer, ArrayPreallocation(1024), readLimits, upperLimitD);
+    ASSERT_EQ(dataView2, view);
+}
+
+class SerializeUtilReadLimitsTest : public ::testing::Test
+{
+protected:
+    SerializeUtilReadLimitsTest() :
+            m_values{100, 101, 102, 103, 104, 105, 106, 107, 108, 109},
+            m_bitBuffer(serialize(PackedArrayStructure(m_values))),
+            m_bytes(serializeToBytes(PackedArrayStructure(m_values))),
+            m_enough(),
+            m_tooSmall()
+    {
+        const uint64_t neededMemory = m_values.size() * sizeof(UInt32);
+        m_enough.setMemoryLimit(neededMemory);
+        m_tooSmall.setMemoryLimit(neededMemory - 1);
+    }
+
+    static void assertMemoryLimitExceeded(const std::function<void()>& deserializeFunc)
+    {
+        try
+        {
+            deserializeFunc();
+            FAIL() << "Expected CppRuntimeException!";
+        }
+        catch (const CppRuntimeException& exception)
+        {
+            ASSERT_STREQ("BitStreamReader: Memory limit exceeded while reading an array!", exception.what());
+        }
+    }
+
+    const Vector<UInt32> m_values;
+    const BitBuffer m_bitBuffer;
+    const Vector<uint8_t> m_bytes;
+    ReadLimits m_enough;
+    ReadLimits m_tooSmall;
+};
+
+TEST_F(SerializeUtilReadLimitsTest, deserializeData)
+{
+    PackedArrayStructure data;
+    (void)deserialize(m_bitBuffer, data);
+    ASSERT_EQ(m_values, data.values);
+
+    PackedArrayStructure data1;
+    (void)deserialize(m_bitBuffer, m_enough, data1);
+    ASSERT_EQ(m_values, data1.values);
+
+    PackedArrayStructure data2;
+    const ReadLimits& constEnough = m_enough;
+    (void)deserialize(m_bitBuffer, constEnough, data2);
+    ASSERT_EQ(m_values, data2.values);
+
+    PackedArrayStructure data3;
+    (void)deserialize(m_bitBuffer, ReadLimits(), data3);
+    ASSERT_EQ(m_values, data3.values);
+
+    PackedArrayStructure data4;
+    (void)deserialize(m_bitBuffer, ArrayPreallocation(1024), m_enough, data4);
+    ASSERT_EQ(m_values, data4.values);
+
+    PackedArrayStructure data5;
+    ArrayPreallocation arrayPreallocation(1024);
+    (void)deserialize(m_bitBuffer, arrayPreallocation, m_enough, data5);
+    ASSERT_EQ(m_values, data5.values);
+
+    PackedArrayStructure data6;
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize(m_bitBuffer, m_tooSmall, data6);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize(m_bitBuffer, ArrayPreallocation(1024), m_tooSmall, data6);
+    });
+}
+
+TEST_F(SerializeUtilReadLimitsTest, deserializeDataFromBytes)
+{
+    PackedArrayStructure data;
+    (void)deserializeFromBytes(m_bytes, data);
+    ASSERT_EQ(m_values, data.values);
+
+    PackedArrayStructure data1;
+    (void)deserializeFromBytes(m_bytes, m_enough, data1);
+    ASSERT_EQ(m_values, data1.values);
+
+    PackedArrayStructure data2;
+    const ReadLimits& constEnough = m_enough;
+    (void)deserializeFromBytes(m_bytes, constEnough, data2);
+    ASSERT_EQ(m_values, data2.values);
+
+    PackedArrayStructure data3;
+    (void)deserializeFromBytes(m_bytes, ArrayPreallocation(1024), m_enough, data3);
+    ASSERT_EQ(m_values, data3.values);
+
+    PackedArrayStructure data4;
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes(m_bytes, m_tooSmall, data4);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes(m_bytes, ArrayPreallocation(1024), m_tooSmall, data4);
+    });
+}
+
+TEST_F(SerializeUtilReadLimitsTest, deserializeDataView)
+{
+    const DataView<PackedArrayStructure> dataView = deserialize<PackedArrayStructure>(m_bitBuffer);
+    ASSERT_EQ(m_values, dataView.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView1 = deserialize<PackedArrayStructure>(m_bitBuffer, m_enough);
+    ASSERT_EQ(m_values, dataView1.zserioData().values);
+
+    const ReadLimits& constEnough = m_enough;
+    const DataView<PackedArrayStructure> dataView2 =
+            deserialize<PackedArrayStructure>(m_bitBuffer, constEnough);
+    ASSERT_EQ(m_values, dataView2.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView3 =
+            deserialize<PackedArrayStructure>(m_bitBuffer, ArrayPreallocation(1024), m_enough);
+    ASSERT_EQ(m_values, dataView3.zserioData().values);
+
+    const PackedArrayStructure::allocator_type allocator;
+    const DataView<PackedArrayStructure> dataView4 =
+            deserialize<PackedArrayStructure>(m_bitBuffer, m_enough, allocator);
+    ASSERT_EQ(m_values, dataView4.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView5 =
+            deserialize<PackedArrayStructure>(m_bitBuffer, ArrayPreallocation(1024), m_enough, allocator);
+    ASSERT_EQ(m_values, dataView5.zserioData().values);
+
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize<PackedArrayStructure>(m_bitBuffer, m_tooSmall);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize<PackedArrayStructure>(m_bitBuffer, ArrayPreallocation(1024), m_tooSmall);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize<PackedArrayStructure>(m_bitBuffer, m_tooSmall, allocator);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserialize<PackedArrayStructure>(m_bitBuffer, ArrayPreallocation(1024), m_tooSmall, allocator);
+    });
+}
+
+TEST_F(SerializeUtilReadLimitsTest, deserializeDataViewFromBytes)
+{
+    const DataView<PackedArrayStructure> dataView = deserializeFromBytes<PackedArrayStructure>(m_bytes);
+    ASSERT_EQ(m_values, dataView.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView1 =
+            deserializeFromBytes<PackedArrayStructure>(m_bytes, m_enough);
+    ASSERT_EQ(m_values, dataView1.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView2 =
+            deserializeFromBytes<PackedArrayStructure>(m_bytes, ArrayPreallocation(1024), m_enough);
+    ASSERT_EQ(m_values, dataView2.zserioData().values);
+
+    const PackedArrayStructure::allocator_type allocator;
+    const DataView<PackedArrayStructure> dataView3 =
+            deserializeFromBytes<PackedArrayStructure>(m_bytes, m_enough, allocator);
+    ASSERT_EQ(m_values, dataView3.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView4 =
+            deserializeFromBytes<PackedArrayStructure>(m_bytes, ArrayPreallocation(1024), m_enough, allocator);
+    ASSERT_EQ(m_values, dataView4.zserioData().values);
+
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes<PackedArrayStructure>(m_bytes, m_tooSmall);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes<PackedArrayStructure>(m_bytes, ArrayPreallocation(1024), m_tooSmall);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes<PackedArrayStructure>(m_bytes, m_tooSmall, allocator);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromBytes<PackedArrayStructure>(
+                m_bytes, ArrayPreallocation(1024), m_tooSmall, allocator);
+    });
+}
+
+TEST_F(SerializeUtilReadLimitsTest, deserializeFromFile)
+{
+    std::string_view fileName("SerializeUtilReadLimitsTest.bin");
+    serializeToFile(PackedArrayStructure(m_values), fileName);
+
+    PackedArrayStructure data1;
+    (void)deserializeFromFile(fileName, m_enough, data1);
+    ASSERT_EQ(m_values, data1.values);
+
+    PackedArrayStructure data2;
+    (void)deserializeFromFile(fileName, ArrayPreallocation(1024), m_enough, data2);
+    ASSERT_EQ(m_values, data2.values);
+
+    const DataView<PackedArrayStructure> dataView1 = deserializeFromFile<PackedArrayStructure>(fileName);
+    ASSERT_EQ(m_values, dataView1.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView2 =
+            deserializeFromFile<PackedArrayStructure>(fileName, m_enough);
+    ASSERT_EQ(m_values, dataView2.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView3 =
+            deserializeFromFile<PackedArrayStructure>(fileName, ArrayPreallocation(1024), m_enough);
+    ASSERT_EQ(m_values, dataView3.zserioData().values);
+
+    const DataView<PackedArrayStructure> dataView4 =
+            deserializeFromFile<PackedArrayStructure>(fileName, ArrayPreallocation(1024));
+    ASSERT_EQ(m_values, dataView4.zserioData().values);
+
+    PackedArrayStructure data3;
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromFile(fileName, m_tooSmall, data3);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromFile(fileName, ArrayPreallocation(1024), m_tooSmall, data3);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromFile<PackedArrayStructure>(fileName, m_tooSmall);
+    });
+    assertMemoryLimitExceeded([&]() {
+        (void)deserializeFromFile<PackedArrayStructure>(fileName, ArrayPreallocation(1024), m_tooSmall);
+    });
+}
+
+TEST(SerializeUtilTest, readLimitsReachReader)
+{
+    ReadLimits readLimits;
+    readLimits.setMemoryLimit(12345);
+    const std::array<uint8_t, 4> buffer = {0x01, 0x02, 0x03, 0x04};
+    const uint64_t defaultLimit = ReadLimits().getMemoryLimit(buffer.size());
+    const ArrayPreallocation arrayPreallocation(1024);
+    const ReadLimitsRecorder::allocator_type allocator;
+
+    const BitBuffer bitBuffer(Span<const uint8_t>(buffer), buffer.size() * 8);
+    ReadLimitsRecorder data;
+    ASSERT_EQ(12345, deserialize(bitBuffer, readLimits, data).memoryLimit());
+    ASSERT_EQ(12345, deserialize(bitBuffer, arrayPreallocation, readLimits, data).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserialize(bitBuffer, data).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserialize(bitBuffer, arrayPreallocation, data).memoryLimit());
+    ASSERT_EQ(12345, deserialize<ReadLimitsRecorder>(bitBuffer, readLimits).memoryLimit());
+    ASSERT_EQ(12345, deserialize<ReadLimitsRecorder>(bitBuffer, arrayPreallocation, readLimits).memoryLimit());
+    ASSERT_EQ(12345, deserialize<ReadLimitsRecorder>(bitBuffer, readLimits, allocator).memoryLimit());
+    ASSERT_EQ(12345,
+            deserialize<ReadLimitsRecorder>(bitBuffer, arrayPreallocation, readLimits, allocator)
+                    .memoryLimit());
+    ASSERT_EQ(defaultLimit, deserialize<ReadLimitsRecorder>(bitBuffer).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserialize<ReadLimitsRecorder>(bitBuffer, allocator).memoryLimit());
+
+    const Span<const uint8_t> bytes(buffer);
+    ASSERT_EQ(12345, deserializeFromBytes(bytes, readLimits, data).memoryLimit());
+    ASSERT_EQ(12345, deserializeFromBytes(bytes, arrayPreallocation, readLimits, data).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserializeFromBytes(bytes, data).memoryLimit());
+    ASSERT_EQ(12345, deserializeFromBytes<ReadLimitsRecorder>(bytes, readLimits).memoryLimit());
+    ASSERT_EQ(12345,
+            deserializeFromBytes<ReadLimitsRecorder>(bytes, arrayPreallocation, readLimits).memoryLimit());
+    ASSERT_EQ(12345, deserializeFromBytes<ReadLimitsRecorder>(bytes, readLimits, allocator).memoryLimit());
+    ASSERT_EQ(12345,
+            deserializeFromBytes<ReadLimitsRecorder>(bytes, arrayPreallocation, readLimits, allocator)
+                    .memoryLimit());
+    ASSERT_EQ(defaultLimit, deserializeFromBytes<ReadLimitsRecorder>(bytes).memoryLimit());
+
+    std::string_view fileName("SerializeUtilReadLimitsReachReaderTest.bin");
+    writeBufferToFile(bitBuffer, fileName);
+    ASSERT_EQ(12345, deserializeFromFile(fileName, readLimits, data).memoryLimit());
+    ASSERT_EQ(12345, deserializeFromFile(fileName, arrayPreallocation, readLimits, data).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserializeFromFile(fileName, data).memoryLimit());
+    ASSERT_EQ(12345, deserializeFromFile<ReadLimitsRecorder>(fileName, readLimits).memoryLimit());
+    ASSERT_EQ(12345,
+            deserializeFromFile<ReadLimitsRecorder>(fileName, arrayPreallocation, readLimits).memoryLimit());
+    ASSERT_EQ(defaultLimit, deserializeFromFile<ReadLimitsRecorder>(fileName).memoryLimit());
 }
 
 } // namespace zserio

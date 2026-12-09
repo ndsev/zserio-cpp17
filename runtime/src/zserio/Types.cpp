@@ -1,5 +1,6 @@
 #include <array>
 
+#include "zserio/CppRuntimeException.h"
 #include "zserio/Types.h"
 
 namespace zserio
@@ -163,6 +164,17 @@ BitSize bitSizeOf(VarUInt value, BitSize)
 BitSize bitSizeOf(VarSize value, BitSize)
 {
     return bitSizeOfVarIntImpl(value, VARSIZE_MAX_VALUES, "varsize");
+}
+
+BitSize bitSizeOfSizedBytes(VarSize numBytes)
+{
+    const uint64_t bitSize = static_cast<uint64_t>(bitSizeOf(numBytes)) + static_cast<uint64_t>(numBytes) * 8U;
+    if (bitSize > static_cast<uint64_t>(std::numeric_limits<BitSize>::max()))
+    {
+        throw CppRuntimeException("BitSizeOfCalculator: Bit size of a string or bytes value is out of range!");
+    }
+
+    return static_cast<BitSize>(bitSize);
 }
 
 BitSize initializeOffsets(VarInt16 value, BitSize bitPosition)

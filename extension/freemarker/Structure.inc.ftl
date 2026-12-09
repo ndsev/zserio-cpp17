@@ -440,12 +440,20 @@ ${I}if (${field.optional.viewIndirectClause})
 ${I}if (reader.readBool())
         </#if>
 ${I}{
+        <#if is_field_recursive(field)>
+        <@field_read_depth_guard indent+1/>
+        </#if>
 ${I}    data.<@field_data_member_name field/><#if field.isExtended>-><#else>.</#if>emplace();
         <@structure_read_field_inner compoundName, field, indent+1, packed/>
 ${I}}
 ${I}else
 ${I}{
 ${I}    data.<@field_data_member_name field/><#if field.isExtended>-><#else>.</#if>reset();
+${I}}
+    <#elseif is_field_recursive(field)>
+${I}{
+        <@field_read_depth_guard indent+1/>
+        <@structure_read_field_inner compoundName, field, indent+1, packed/>
 ${I}}
     <#else>
     <@structure_read_field_inner compoundName, field, indent, packed/>
