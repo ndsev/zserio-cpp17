@@ -328,7 +328,7 @@ hold for small types only.
 
 Expressions of a schema can divide by, or take the modulo by, values which are read from the data, for example
 in array lengths, conditions of optional fields, constraints, parameters and lengths of dynamic bit fields.
-Where the divisor of an integer division or modulo is not a constant, the generated code calls
+Where such an integer division or modulo can divide by a value from the data, the generated code calls
 `zserio::detail::checkedDivide()` or `zserio::detail::checkedModulo()` from `zserio/CheckedDivision.h` instead
 of the plain operator. A divisor of zero throws `zserio::CppRuntimeException` with the message "Division by
 zero in an expression!" or "Modulo by zero in an expression!". A signed division or modulo of the most negative
@@ -336,10 +336,23 @@ value by minus one throws `zserio::CppRuntimeException` with the message "Overfl
 expression!" or "Overflow of a signed modulo in an expression!". Both cases are undefined behaviour of the
 plain operators. All other results have the same type and value as the results of the plain operators.
 
-A division or modulo by a constant other than zero and minus one keeps the plain operator, and so does a
-divisor which consists only of literals and constants and whose range excludes zero and minus one, for example
-`TOTAL / (FLAG ? 2 : 4)`. Floating point division is not checked. The checked functions are `constexpr`, so
-expressions which use them stay usable in constant expressions as long as the divisor is valid.
+A division or modulo keeps the plain operator when
+
+- neither operand reads data, so it contains no field, parameter, function call or array index; such an
+  expression stays a constant expression in `constexpr` constants and `case` labels, for example
+  `TOTAL / (FLAG ? 2 : 4)` or `TOTAL / MINUS_ONE`, or
+- the divisor is a single literal, a single constant whose definition is a single literal or such a
+  constant, or `valueof` of a single enumeration item or bitmask value, and its value is neither zero nor
+  minus one, for example `value / 4` or `value / ITEM_SIZE` with `const uint32 ITEM_SIZE = 4;`.
+
+Every other integer division or modulo is checked, also when its divisor consists only of constants and its
+dividend reads data, for example `value / (FLAG ? 2 : 4)`, `value / -2`, or `value / TOTAL_SIZE` with
+`const uint32 TOTAL_SIZE = ITEM_SIZE * 2;`: the generated code evaluates such a definition in the arithmetic
+of C++. Floating point division is not checked. The checked functions are `constexpr` as well.
+
+With `-withTypeInfoCode`, the expression texts in the type information show the checked call where the
+generated code calls it, for example `::zserio::detail::checkedDivide(total(), divisor())` instead of
+`total() / divisor()`.
 
 ### How to Use the Development Build
 
