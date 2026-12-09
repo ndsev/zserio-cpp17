@@ -313,8 +313,9 @@ array read for a recursive array. A packed array also holds the packing context 
 stack, which grows with the number of packable fields of that type. The stack which a read needs therefore
 grows with the type, and also with the compiler and its settings. Applications which read on threads with a
 small stack, or which read large recursive types, should lower the maximum depth, by `setMaxDepth()` for their
-own readers and by `ZSERIO_READ_MAX_DEPTH` for the readers which the generated code creates. The cost of one level for an application's own types and toolchain can be measured, for
-example by `-fstack-usage` or by the stack high-water mark of a read.
+own readers and by `ZSERIO_READ_MAX_DEPTH` for the readers which the generated code creates. The cost of one
+level for an application's own types and toolchain can be measured, for example by `-fstack-usage` or by the
+stack high-water mark of a read.
 
 For comparison, small test types needed between 64 and 144 bytes of stack per level in an optimized build
 (`-O3`) and between 288 and 368 bytes in a debug build (`-O0`), measured with Clang 20 on arm64. These figures
