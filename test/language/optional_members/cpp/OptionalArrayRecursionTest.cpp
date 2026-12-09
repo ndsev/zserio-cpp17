@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstring>
 
 #include "gtest/gtest.h"
@@ -225,7 +226,9 @@ TEST_F(OptionalArrayRecursionTest, readMaxDepth)
 
 TEST_F(OptionalArrayRecursionTest, readDefaultMaxDepth)
 {
-    const Employee data = createTeamLeadChain(static_cast<size_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH));
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    const Employee data = createTeamLeadChain(
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300)));
     const auto bitBuffer = zserio::serialize(data);
     Employee readData;
     zserio::deserialize(bitBuffer, readData);
