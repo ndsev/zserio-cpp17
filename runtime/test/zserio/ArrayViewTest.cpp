@@ -91,17 +91,8 @@ template <>
 class View<NestedArrayObject>
 {
 public:
-    explicit View(const NestedArrayObject& data) :
-            m_data(data)
+    explicit View(const NestedArrayObject&)
     {}
-
-    ArrayView<const UInt16> values() const
-    {
-        return ArrayView<const UInt16>(m_data.values);
-    }
-
-private:
-    const NestedArrayObject& m_data;
 };
 
 namespace detail
