@@ -26,6 +26,18 @@
  * value is ignored and the built-in default of 256 levels applies.
  */
 
+// The default limits are data of the runtime library. A shared runtime library on Windows exports only its
+// functions by itself (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS), so the defaults are exported and imported explicitly.
+#if defined(_WIN32) && defined(ZSERIO_CPP17_RUNTIME_SHARED)
+    #if defined(ZSERIO_CPP17_RUNTIME_BUILD)
+        #define ZSERIO_READ_LIMITS_DATA_API __declspec(dllexport)
+    #else
+        #define ZSERIO_READ_LIMITS_DATA_API __declspec(dllimport)
+    #endif
+#else
+    #define ZSERIO_READ_LIMITS_DATA_API
+#endif
+
 namespace zserio
 {
 
@@ -116,13 +128,13 @@ public:
      * Default minimum memory limit in bytes, compiled into the runtime library
      * (see ZSERIO_READ_MEMORY_LIMIT_MIN). UNLIMITED when the runtime library was built with -1.
      */
-    static const uint64_t DEFAULT_MEMORY_LIMIT_MIN;
+    ZSERIO_READ_LIMITS_DATA_API static const uint64_t DEFAULT_MEMORY_LIMIT_MIN;
 
     /**
      * Default memory limit factor for the read buffer size, compiled into the runtime library
      * (see ZSERIO_READ_MEMORY_LIMIT_FACTOR). UNLIMITED when the runtime library was built with -1.
      */
-    static const uint64_t DEFAULT_MEMORY_LIMIT_FACTOR;
+    ZSERIO_READ_LIMITS_DATA_API static const uint64_t DEFAULT_MEMORY_LIMIT_FACTOR;
 
     /**
      * Built-in default minimum memory limit in bytes, used when ZSERIO_READ_MEMORY_LIMIT_MIN has no valid
@@ -137,7 +149,7 @@ public:
      * Default maximum nesting depth of recursive types, compiled into the runtime library
      * (see ZSERIO_READ_MAX_DEPTH). UNLIMITED when the runtime library was built with -1.
      */
-    static const uint64_t DEFAULT_MAX_DEPTH;
+    ZSERIO_READ_LIMITS_DATA_API static const uint64_t DEFAULT_MAX_DEPTH;
 
     /** Built-in default maximum nesting depth, used when ZSERIO_READ_MAX_DEPTH has no valid value. */
     static constexpr uint64_t BUILTIN_MAX_DEPTH = 256;

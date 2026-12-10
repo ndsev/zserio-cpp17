@@ -202,6 +202,13 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/zserio FILES ${ZSERIO_CPP17_RUNTIM
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
 
+if (${ZSERIO_CPP17_RUNTIME_BUILD_SHARED_LIBS})
+    # data such as the default read limits is not exported by CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS, see ReadLimits.h
+    target_compile_definitions(${PROJECT_NAME}
+        PUBLIC ZSERIO_CPP17_RUNTIME_SHARED
+        PRIVATE ZSERIO_CPP17_RUNTIME_BUILD)
+endif()
+
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (ZSERIO_CPP17_RUNTIME_SQLITE_ENABLE)
