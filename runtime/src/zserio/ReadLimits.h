@@ -26,9 +26,11 @@
  * value is ignored and the built-in default of 256 levels applies.
  */
 
-// The default limits are data of the runtime library. A shared runtime library on Windows exports only its
+// The default limits are data of the runtime library. A shared runtime library built with MSVC exports only its
 // functions by itself (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS), so the defaults are exported and imported explicitly.
-#if defined(_WIN32) && defined(ZSERIO_CPP17_RUNTIME_SHARED)
+// MinGW needs nothing: its linker exports every symbol and imports data by itself, but only while no symbol is
+// exported explicitly.
+#if defined(_MSC_VER) && defined(ZSERIO_CPP17_RUNTIME_SHARED)
     #if defined(ZSERIO_CPP17_RUNTIME_BUILD)
         #define ZSERIO_READ_LIMITS_DATA_API __declspec(dllexport)
     #else

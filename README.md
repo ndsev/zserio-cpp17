@@ -290,11 +290,12 @@ defaults apply to readers which the generated code creates itself (SQLite tables
 | `ZSERIO_READ_MEMORY_LIMIT_FACTOR` | `1024` | Memory limit as a multiple of the read buffer size |
 | `ZSERIO_READ_MAX_DEPTH` | `256` | Maximum nesting depth of recursive types |
 
-When the runtime library is built as a shared library on Windows (`ZSERIO_CPP17_RUNTIME_BUILD_SHARED_LIBS`), the
-defaults are exported from the DLL. Code that links it through the CMake target `ZserioCpp17Runtime` gets the
-needed definition automatically; code built without that target has to define `ZSERIO_CPP17_RUNTIME_SHARED`,
-otherwise linking fails with unresolved symbols for `zserio::ReadLimits::DEFAULT_MEMORY_LIMIT_MIN`,
-`DEFAULT_MEMORY_LIMIT_FACTOR` and `DEFAULT_MAX_DEPTH`.
+When the runtime library is built as a shared library with MSVC on Windows
+(`ZSERIO_CPP17_RUNTIME_BUILD_SHARED_LIBS`), the defaults are exported from the DLL. Code that links it through
+the CMake target `ZserioCpp17Runtime` gets the needed definition automatically; code built without that target
+has to define `ZSERIO_CPP17_RUNTIME_SHARED`, otherwise linking fails with unresolved symbols for
+`zserio::ReadLimits::DEFAULT_MEMORY_LIMIT_MIN`, `DEFAULT_MEMORY_LIMIT_FACTOR` and `DEFAULT_MAX_DEPTH`. MinGW
+needs nothing, its linker exports and imports them by itself.
 
 The default limit is the larger of the minimum and of the factor times the size of the read buffer, so a value
 of 0 makes its part zero and both values 0 give a limit of 0 bytes. A value of -1 in either definition switches
