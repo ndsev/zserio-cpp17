@@ -7,6 +7,12 @@ bugprone-signed-char-misuse:src/zserio/DeltaContext.h:205
 bugprone-signed-char-misuse:src/zserio/DeltaContext.h:255
 bugprone-signed-char-misuse:src/zserio/DeltaContext.h:271
 
+# The checked division converts both operands to the type of the result, as the plain operator does, so
+# a 'signed char' operand is intentionally converted to 'int'.
+bugprone-signed-char-misuse:src/zserio/CheckedDivision.h
+bugprone-signed-char-misuse:test/zserio/CheckedDivisionTest.cpp:29
+bugprone-signed-char-misuse:test/zserio/CheckedDivisionTest.cpp:30
+
 # Optional is a generic container and exceptions may be thrown from the value type.
 bugprone-exception-escape:src/zserio/Optional.h:364
 bugprone-exception-escape:src/zserio/Optional.h:391
@@ -19,8 +25,8 @@ bugprone-exception-escape:src/zserio/Optional.h:225
 bugprone-use-after-move:src/zserio/Any.h:490
 
 # Specialization of std::hash is allowed.
-cert-dcl58-cpp:src/zserio/BitBuffer.h:609
-cert-dcl58-cpp:src/zserio/BitBuffer.h:621
+cert-dcl58-cpp:src/zserio/BitBuffer.h:610
+cert-dcl58-cpp:src/zserio/BitBuffer.h:622
 cert-dcl58-cpp:src/zserio/Extended.h:242
 cert-dcl58-cpp:src/zserio/Optional.h:1323
 cert-dcl58-cpp:src/zserio/Variant.h:606
@@ -36,6 +42,16 @@ cppcoreguidelines-avoid-c-arrays:src/zserio/Span.h:174
 
 # This must be preprocessor define because version is checked during compilation time.
 cppcoreguidelines-macro-usage:src/zserio/CppRuntimeVersion.h:8
+
+# These must be preprocessor defines to set the default read limits when the runtime library is built.
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:8
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:12
+cppcoreguidelines-macro-usage:src/zserio/ReadLimits.cpp:17
+
+# The test sets the same defines outside of the runtime library to show that they do not change the defaults.
+cppcoreguidelines-macro-usage:test/zserio/ReadLimitsDefinitionsTest.cpp:3
+cppcoreguidelines-macro-usage:test/zserio/ReadLimitsDefinitionsTest.cpp:4
+cppcoreguidelines-macro-usage:test/zserio/ReadLimitsDefinitionsTest.cpp:5
 
 # This is necessary for convenient usage of CppRuntimeException.
 cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/CppRuntimeException.h:193
@@ -58,24 +74,24 @@ cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/Span.h:113
 
 # This is necessary to filter out because all of the following can easily happen if the template parameter
 # is a raw pointer (e.g. 'const char*').
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:363
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:365
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:367
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:369
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:371
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:373
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:375
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:377
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:379
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:381
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:383
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:385
-cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:387
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:364
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:366
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:368
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:370
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:372
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:374
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:376
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:378
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:380
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:382
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:384
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:386
+cppcoreguidelines-pro-bounds-array-to-pointer-decay:src/zserio/ZserioTreeCreator.h:388
 
 # The following is filtered out because bounds are checked naturally by implementation. Therefore method 'at'
 # would only bring the performance drop.
-cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:301
-cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:315
+cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:302
+cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamReader.cpp:316
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:351
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:362
 cppcoreguidelines-pro-bounds-constant-array-index:src/zserio/BitStreamWriter.cpp:373
@@ -115,7 +131,7 @@ fuchsia-multiple-inheritance:src/zserio/IntrospectableView.h:881
 fuchsia-multiple-inheritance:src/zserio/ReflectableData.h:516
 
 # Strong type class wrapper should use implicit conversion.
-google-explicit-constructor:src/zserio/BitStreamReader.h:42
+google-explicit-constructor:src/zserio/BitStreamReader.h:43
 
 # Optional follows std::optional so the ctors should be implicit.
 google-explicit-constructor:src/zserio/Optional.h:127
@@ -165,8 +181,8 @@ bugprone-use-after-move:test/zserio/VariantTest.cpp:211
 bugprone-use-after-move:test/zserio/VariantTest.cpp:237
 bugprone-use-after-move:test/zserio/VariantTest.cpp:247
 cppcoreguidelines-avoid-c-arrays:test/zserio/SpanTest.cpp:45
-cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:367
-cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:381
+cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:386
+cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/BitBufferTest.cpp:400
 cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/SpanTest.cpp:34
 cppcoreguidelines-pro-bounds-pointer-arithmetic:test/zserio/SpanTest.cpp:38
 cppcoreguidelines-pro-type-reinterpret-cast:test/zserio/SqliteConnectionTest.cpp:321

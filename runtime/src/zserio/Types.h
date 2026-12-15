@@ -957,6 +957,20 @@ BitSize bitSizeOf(VarUInt value, BitSize = 0);
 
 BitSize bitSizeOf(VarSize value, BitSize = 0);
 
+/**
+ * Gets the bit size of a value which consists of its size in bytes stored as varsize followed by its bytes,
+ * which is the case of string and bytes values.
+ *
+ * The bit size is computed in 64 bits, so it cannot wrap around.
+ *
+ * \param numBytes Size of the value in bytes.
+ *
+ * \return Bit size of the value including its size.
+ *
+ * \throw CppRuntimeException When the bit size does not fit into BitSize.
+ */
+BitSize bitSizeOfSizedBytes(VarSize numBytes);
+
 inline BitSize bitSizeOf(Float16, BitSize = 0)
 {
     return 16;

@@ -76,6 +76,7 @@ jobs:
         choco install wget
         choco install graphviz
         choco install zip
+        choco install unzip --version=6.0.0.20250209
 
         # doxygen.portable from Chocolatey fails now and then with a checksum error
         wget -P "${RUNNER_WORKSPACE}" \

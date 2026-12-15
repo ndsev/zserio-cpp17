@@ -2,9 +2,9 @@
 #define ZSERIO_CPP_RUNTIME_VERSION_H_INC
 
 /** C++ extension runtime version string. */
-constexpr const char* CPP17_EXTENSION_RUNTIME_VERSION_STRING = "1.3.0";
+constexpr const char* CPP17_EXTENSION_RUNTIME_VERSION_STRING = "1.3.1";
 
 /** C++ extension runtime version in integer value to allow version checking in generated code. */
-#define CPP17_EXTENSION_RUNTIME_VERSION_NUMBER 1003000
+#define CPP17_EXTENSION_RUNTIME_VERSION_NUMBER 1003001
 
 #endif // ifndef ZSERIO_CPP_RUNTIME_VERSION_H_INC

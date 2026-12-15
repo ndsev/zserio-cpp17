@@ -147,31 +147,41 @@ ${I}detail::write<@array_suffix field, packed/><@array_template_args field/>(<#r
 <#macro choice_read_member member indent packed>
     <#local I>${""?left_pad(indent * 4)}</#local>
     <#if member.field??>
-${I}data.emplace<${fullName}::Tag::<@choice_tag_name member.field/>>();
-${I}<#if member.field.compound??>(void)</#if>detail::read<@array_read_suffix member.field, packed/><#rt>
-        <@array_read_template_args fullName, member.field/>(<#t>
-        <#if packed && field_needs_packing_context(member.field)><@packing_context member.field/>, </#if><#t>
-        reader, data.get<${fullName}::Tag::<@choice_tag_name member.field/>>()<#t>
-        <#lt><@field_view_view_indirect_parameters member.field/>);
-    <@field_check_constraint member.field, indent/>
+    <@field_read_with_depth_guard member.field, "choice_read_field", indent, packed/>
     <#else>
 ${I}// empty
     </#if>
 </#macro>
 
+<#macro choice_read_field field indent packed>
+    <#local I>${""?left_pad(indent * 4)}</#local>
+${I}data.emplace<${fullName}::Tag::<@choice_tag_name field/>>();
+${I}<#if field.compound??>(void)</#if>detail::read<@array_read_suffix field, packed/><#rt>
+        <@array_read_template_args fullName, field/>(<#t>
+        <#if packed && field_needs_packing_context(field)><@packing_context field/>, </#if><#t>
+        reader, data.get<${fullName}::Tag::<@choice_tag_name field/>>()<#t>
+        <#lt><@field_view_view_indirect_parameters field/>);
+    <@field_check_constraint field, indent/>
+</#macro>
+
 <#macro choice_template_read_member member indent packed>
     <#local I>${""?left_pad(indent * 4)}</#local>
     <#if member.field??>
-${I}data.template emplace<${fullName}::Tag::<@choice_tag_name member.field/>>();
-${I}<#if member.field.compound??>(void)</#if>detail::read<@array_read_suffix member.field, packed/><#rt>
-        <@array_read_template_args fullName, member.field/>(<#t>
-        <#if packed && field_needs_packing_context(member.field)><@packing_context member.field/>, </#if><#t>
-        reader, data.template get<${fullName}::Tag::<@choice_tag_name member.field/>>()<#t>
-        <#lt><@field_view_view_indirect_parameters member.field/>);
-    <@field_check_constraint member.field, indent/>
+    <@field_read_with_depth_guard member.field, "choice_template_read_field", indent, packed/>
     <#else>
 ${I}// empty
     </#if>
+</#macro>
+
+<#macro choice_template_read_field field indent packed>
+    <#local I>${""?left_pad(indent * 4)}</#local>
+${I}data.template emplace<${fullName}::Tag::<@choice_tag_name field/>>();
+${I}<#if field.compound??>(void)</#if>detail::read<@array_read_suffix field, packed/><#rt>
+        <@array_read_template_args fullName, field/>(<#t>
+        <#if packed && field_needs_packing_context(field)><@packing_context field/>, </#if><#t>
+        reader, data.template get<${fullName}::Tag::<@choice_tag_name field/>>()<#t>
+        <#lt><@field_view_view_indirect_parameters field/>);
+    <@field_check_constraint field, indent/>
 </#macro>
 
 <#macro choice_hash_field field indent packed>

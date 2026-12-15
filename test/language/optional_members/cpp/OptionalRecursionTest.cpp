@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 
 #include "gtest/gtest.h"
@@ -183,6 +184,59 @@ TEST_F(OptionalRecursionTest, stdHash)
     const size_t diffViewHash = 4058428634;
 
     test_utils::hashTest(view, viewHash, equalView, diffView, diffViewHash);
+}
+
+namespace
+{
+
+// a chain of blocks with one data byte each, the given number of blocks nested in the first one
+Block createBlockChain(size_t numNestedBlocks)
+{
+    Block block;
+    block.dataBytes = VectorType<zserio::UInt8>{0};
+    block.blockTerminator = 0;
+    for (size_t i = 0; i < numNestedBlocks; ++i)
+    {
+        Block parent;
+        parent.dataBytes = VectorType<zserio::UInt8>{static_cast<uint8_t>(i + 1)};
+        parent.blockTerminator = 1;
+        parent.nextData = std::move(block);
+        block = std::move(parent);
+    }
+
+    return block;
+}
+
+} // namespace
+
+TEST_F(OptionalRecursionTest, readMaxDepth)
+{
+    // each nested block is one level
+    const size_t numNestedBlocks = 10;
+    const Block data = createBlockChain(numNestedBlocks);
+    const zserio::UInt8 byteCount = 1;
+    const auto bitBuffer = zserio::serialize(data, byteCount);
+
+    zserio::ReadLimits readLimits;
+    readLimits.setMaxDepth(numNestedBlocks);
+    Block readData;
+    zserio::deserialize(bitBuffer, readLimits, readData, byteCount);
+    ASSERT_EQ(data, readData);
+
+    readLimits.setMaxDepth(numNestedBlocks - 1);
+    ASSERT_THROW(zserio::deserialize(bitBuffer, readLimits, readData, byteCount), zserio::CppRuntimeException);
+}
+
+TEST_F(OptionalRecursionTest, readDefaultMaxDepth)
+{
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    const Block data = createBlockChain(
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300)));
+    const zserio::UInt8 byteCount = 1;
+    const auto bitBuffer = zserio::serialize(data, byteCount);
+    Block readData;
+    zserio::deserialize(bitBuffer, readData, byteCount);
+    ASSERT_EQ(data, readData);
 }
 
 } // namespace optional_recursion

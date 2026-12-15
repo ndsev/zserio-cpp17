@@ -9,6 +9,7 @@
 #include "zserio/AllocatorHolder.h"
 #include "zserio/JsonParser.h"
 #include "zserio/Optional.h"
+#include "zserio/ReadLimits.h"
 #include "zserio/SizeConvertUtil.h"
 #include "zserio/UniquePtr.h"
 #include "zserio/ZserioTreeCreator.h"
@@ -151,8 +152,9 @@ class CreatorAdapter : public BasicJsonParser<ALLOC>::IObserver, public Allocato
 public:
     using AllocatorHolder<ALLOC>::get_allocator;
 
-    explicit CreatorAdapter(const ALLOC& allocator) :
-            AllocatorHolder<ALLOC>(allocator)
+    explicit CreatorAdapter(const ALLOC& allocator, const ReadLimits& readLimits = ReadLimits()) :
+            AllocatorHolder<ALLOC>(allocator),
+            m_readLimits(readLimits)
     {}
 
     void setType(const IBasicTypeInfo<ALLOC>& typeInfo);
@@ -177,6 +179,7 @@ private:
     template <typename T>
     void convertValue(T&& value) const;
 
+    ReadLimits m_readLimits;
     Optional<BasicZserioTreeCreator<ALLOC>> m_creator;
     using StringType = BasicString<RebindAlloc<ALLOC, char>>;
     Vector<StringType, RebindAlloc<ALLOC, StringType>> m_keyStack;
@@ -200,9 +203,11 @@ public:
      *
      * \param in Text stream to read.
      * \param allocator Allocator to use.
+     * \param readLimits Limits which bound the nesting depth of recursive types.
      */
-    explicit BasicJsonReader(std::istream& in, const ALLOC& allocator = ALLOC()) :
-            m_creatorAdapter(allocator),
+    explicit BasicJsonReader(
+            std::istream& in, const ALLOC& allocator = ALLOC(), const ReadLimits& readLimits = ReadLimits()) :
+            m_creatorAdapter(allocator, readLimits),
             m_parser(in, m_creatorAdapter, allocator)
     {}
 
@@ -496,7 +501,7 @@ void BytesAdapter<ALLOC>::visitValue(std::string_view)
 template <typename ALLOC>
 void CreatorAdapter<ALLOC>::setType(const IBasicTypeInfo<ALLOC>& typeInfo)
 {
-    m_creator = BasicZserioTreeCreator<ALLOC>(typeInfo, get_allocator());
+    m_creator = BasicZserioTreeCreator<ALLOC>(typeInfo, get_allocator(), m_readLimits);
 }
 
 template <typename ALLOC>

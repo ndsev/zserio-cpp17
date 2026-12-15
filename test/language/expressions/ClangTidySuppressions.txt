@@ -1,3 +1,4 @@
+bugprone-exception-escape:gen/expressions/checked_division/CheckedDivision.h
 bugprone-exception-escape:gen/expressions/expressions_in_templates/ArrayExpressions.h
 bugprone-exception-escape:gen/expressions/expressions_in_templates/BitmaskExpressions.h
 bugprone-exception-escape:gen/expressions/expressions_in_templates/ConstExpressions.h
@@ -59,6 +60,7 @@ google-explicit-constructor:gen/expressions/bitmask_type/Colors.h
 google-explicit-constructor:gen/expressions/expressions_in_templates/ColorB.h
 google-explicit-constructor:gen/expressions/isset_operator/TestBitmask.h
 
+performance-move-const-arg:gen/expressions/checked_division/CheckedDivision.cpp
 performance-move-const-arg:gen/expressions/expressions_in_templates/ExpressionsInTemplates.cpp
 performance-move-const-arg:gen/expressions/field_type/FieldTypeExpression.cpp
 performance-move-const-arg:gen/expressions/field_type_with_clash/FieldTypeExpression.cpp

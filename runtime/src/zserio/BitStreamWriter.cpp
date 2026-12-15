@@ -484,7 +484,7 @@ void BitStreamWriter::writeBytes(BytesView data)
     else
     {
         // we are aligned to bytes
-        setBitPosition(beginBitPosition + len * 8);
+        setBitPosition(getEndBitPosition(beginBitPosition, len));
         if (hasWriteBuffer())
         {
             (void)std::copy(data.begin(), data.end(), m_buffer.begin() + beginBitPosition / 8);
@@ -510,7 +510,7 @@ void BitStreamWriter::writeString(std::string_view data)
     else
     {
         // we are aligned to bytes
-        setBitPosition(beginBitPosition + len * 8);
+        setBitPosition(getEndBitPosition(beginBitPosition, len));
         if (hasWriteBuffer())
         {
             (void)std::copy(data.begin(), data.begin() + len, m_buffer.data() + beginBitPosition / 8);
@@ -658,6 +658,19 @@ inline void BitStreamWriter::writeVarNum(
         byte = static_cast<uint8_t>(byte | add);
         writeUnsignedBits32Impl(byte, 8);
     }
+}
+
+BitStreamWriter::BitPosType BitStreamWriter::getEndBitPosition(
+        BitPosType beginBitPosition, size_t numBytes) const
+{
+    // checked before the multiplication, so that the bit size of a large value cannot wrap around
+    const BitPosType maxNumBytes = (std::numeric_limits<BitPosType>::max() - beginBitPosition) / 8;
+    if (numBytes > maxNumBytes)
+    {
+        throw CppRuntimeException("BitStreamWriter: Bit position is out of range!");
+    }
+
+    return beginBitPosition + numBytes * 8;
 }
 
 inline void BitStreamWriter::throwInsufficientCapacityException() const

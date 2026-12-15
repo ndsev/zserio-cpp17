@@ -1,6 +1,11 @@
+#include <algorithm>
+#include <utility>
+
 #include "gtest/gtest.h"
 #include "indexed_offsets/indexed_offset_array_in_recursive_union/TestStruct.h"
 #include "test_utils/TestUtility.h"
+#include "zserio/CppRuntimeException.h"
+#include "zserio/SerializeUtil.h"
 
 namespace indexed_offsets
 {
@@ -76,6 +81,62 @@ TEST_F(IndexedOffsetArrayInRecursiveUnionTest, writeRead)
 
     test_utils::writeReadTest(data);
     checkOffsets(view);
+}
+
+namespace
+{
+
+// a chain of unions, each one with an array of one union, the innermost one with an offset: one level each
+TestUnion createUnionChain(size_t numNestedUnions)
+{
+    TestUnion data;
+    data.emplace<TestUnion::Tag::offset>(0);
+    for (size_t i = 0; i < numNestedUnions; ++i)
+    {
+        TestUnion parent;
+        parent.emplace<TestUnion::Tag::unionArray>().push_back(std::move(data));
+        data = std::move(parent);
+    }
+
+    return data;
+}
+
+} // namespace
+
+TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readMaxDepth)
+{
+    // the array of each union is one level
+    const size_t numNestedUnions = 10;
+    TestUnion data = createUnionChain(numNestedUnions);
+    const auto bitBuffer = zserio::serialize(zserio::View(data));
+
+    zserio::ReadLimits readLimits;
+    readLimits.setMaxDepth(numNestedUnions);
+    TestUnion readData;
+    zserio::deserialize(bitBuffer, readLimits, readData);
+    ASSERT_EQ(data, readData);
+
+    readLimits.setMaxDepth(numNestedUnions - 1);
+    try
+    {
+        zserio::deserialize(bitBuffer, readLimits, readData);
+        FAIL() << "Expected CppRuntimeException!";
+    }
+    catch (const zserio::CppRuntimeException& exception)
+    {
+        ASSERT_STREQ("BitStreamReader: Depth limit exceeded while reading a recursive type!", exception.what());
+    }
+}
+
+TEST_F(IndexedOffsetArrayInRecursiveUnionTest, readDefaultMaxDepth)
+{
+    // at most 300 levels, so that a runtime built without a depth limit does not build an endless chain
+    TestUnion data = createUnionChain(
+            static_cast<size_t>(std::min<uint64_t>(zserio::ReadLimits::DEFAULT_MAX_DEPTH, 300)));
+    const auto bitBuffer = zserio::serialize(zserio::View(data));
+    TestUnion readData;
+    zserio::deserialize(bitBuffer, readData);
+    ASSERT_EQ(data, readData);
 }
 
 } // namespace indexed_offset_array_in_recursive_union

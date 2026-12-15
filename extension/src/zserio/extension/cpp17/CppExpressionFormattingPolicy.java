@@ -23,6 +23,7 @@ import zserio.ast.TemplateParameter;
 import zserio.ast.TypeInstantiation;
 import zserio.ast.ZserioType;
 import zserio.extension.common.DefaultExpressionFormattingPolicy;
+import zserio.extension.common.DivisorUtil;
 import zserio.extension.common.StringEscapeConverter;
 import zserio.extension.common.ZserioExtensionException;
 import zserio.extension.cpp17.symbols.CppNativeSymbol;
@@ -327,6 +328,28 @@ public class CppExpressionFormattingPolicy extends DefaultExpressionFormattingPo
         return super.getQuestionMark(expr);
     }
 
+    @Override
+    public BinaryExpressionFormatting getDivide(Expression expr)
+    {
+        if (!needsCheckedDivision(expr))
+            return super.getDivide(expr);
+
+        includeCollector.addCppSystemIncludes(CHECKED_DIVISION_INCLUDE);
+
+        return new BinaryExpressionFormatting("::zserio::detail::checkedDivide(", ", ", ")");
+    }
+
+    @Override
+    public BinaryExpressionFormatting getModulo(Expression expr)
+    {
+        if (!needsCheckedDivision(expr))
+            return super.getModulo(expr);
+
+        includeCollector.addCppSystemIncludes(CHECKED_DIVISION_INCLUDE);
+
+        return new BinaryExpressionFormatting("::zserio::detail::checkedModulo(", ", ", ")");
+    }
+
     protected String getAccessPrefixForCompoundType()
     {
         return "";
@@ -497,6 +520,17 @@ public class CppExpressionFormattingPolicy extends DefaultExpressionFormattingPo
         includeCollector.addCppUserIncludes(Collections.singleton(nativeSymbol.getIncludeFile()));
     }
 
+    private static boolean needsCheckedDivision(Expression expr)
+    {
+        // integer division and modulo by zero and the signed division and modulo of the most negative value
+        // by minus one are undefined in C++, so only an expression which reads no data or a known divisor
+        // which is neither zero nor minus one keeps the plain operator, floating point division is not checked
+        if (expr.getExprType() != ExpressionType.INTEGER)
+            return false;
+
+        return !DivisorUtil.keepsPlainOperator(expr, true);
+    }
+
     private String getMinIntWorkaround(boolean isNegative, BigInteger literalValue)
     {
         String workaround = null;
@@ -529,6 +563,7 @@ public class CppExpressionFormattingPolicy extends DefaultExpressionFormattingPo
     private final static String CPP_GETTER_DYNAMIC_BITFIELD_VALUE = ".value()";
 
     private final static List<String> BUILT_IN_OPERATORS_INCLUDE = Arrays.asList("zserio/BuiltInOperators.h");
+    private final static List<String> CHECKED_DIVISION_INCLUDE = Arrays.asList("zserio/CheckedDivision.h");
 
     private final static String CPP_SIGNED_LONG_LONG_LITERAL_SUFFIX = "LL";
     private final static String CPP_UNSIGNED_LONG_LONG_LITERAL_SUFFIX = "ULL";

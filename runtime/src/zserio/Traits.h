@@ -25,6 +25,8 @@ class Extended;
 
 class ArrayPreallocation;
 
+class ReadLimits;
+
 namespace detail
 {
 
@@ -152,6 +154,22 @@ struct is_first_array_preallocation<T, ARGS...> : std::is_same<std::decay_t<T>, 
 
 template <typename... ARGS>
 inline constexpr bool is_first_array_preallocation_v = is_first_array_preallocation<ARGS...>::value;
+/** \} */
+
+/**
+ * Trait used to check whether the first type of ARGS is ReadLimits.
+ * \{
+ */
+template <typename... ARGS>
+struct is_first_read_limits : std::false_type
+{};
+
+template <typename T, typename... ARGS>
+struct is_first_read_limits<T, ARGS...> : std::is_same<std::decay_t<T>, ReadLimits>
+{};
+
+template <typename... ARGS>
+inline constexpr bool is_first_read_limits_v = is_first_read_limits<ARGS...>::value;
 /** \} */
 
 /**

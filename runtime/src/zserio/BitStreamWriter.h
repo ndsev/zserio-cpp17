@@ -257,7 +257,7 @@ public:
         else
         {
             // we are aligned to byte
-            setBitPosition(beginBitPosition + numBytesToWrite * 8);
+            setBitPosition(getEndBitPosition(beginBitPosition, numBytesToWrite));
             if (hasWriteBuffer())
             {
                 (void)std::copy(buffer.begin(), buffer.begin() + numBytesToWrite,
@@ -336,6 +336,7 @@ private:
     void writeUnsignedVarNum(uint64_t value, size_t maxVarBytes, size_t numVarBytes);
     void writeVarNum(uint64_t value, bool hasSign, bool isNegative, size_t maxVarBytes, size_t numVarBytes);
 
+    BitPosType getEndBitPosition(BitPosType beginBitPosition, size_t numBytes) const;
     void checkCapacity(size_t bitSize) const;
     void throwInsufficientCapacityException() const;
 

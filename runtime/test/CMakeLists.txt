@@ -65,6 +65,8 @@ set(TEST_OBJECT_SRCS
     test_object/pmr_allocator/CreatorNested.h
     test_object/pmr_allocator/CreatorObject.cpp
     test_object/pmr_allocator/CreatorObject.h
+    test_object/pmr_allocator/CreatorRecursive.cpp
+    test_object/pmr_allocator/CreatorRecursive.h
     test_object/pmr_allocator/CreatorUnsignedEnum.cpp
     test_object/pmr_allocator/CreatorUnsignedEnum.h
     test_object/pmr_allocator/DebugStringObject.cpp
@@ -112,6 +114,8 @@ set(TEST_OBJECT_SRCS
     test_object/std_allocator/CreatorNested.h
     test_object/std_allocator/CreatorObject.cpp
     test_object/std_allocator/CreatorObject.h
+    test_object/std_allocator/CreatorRecursive.cpp
+    test_object/std_allocator/CreatorRecursive.h
     test_object/std_allocator/CreatorUnsignedEnum.cpp
     test_object/std_allocator/CreatorUnsignedEnum.h
     test_object/std_allocator/DebugStringObject.cpp
@@ -159,6 +163,8 @@ set(TEST_OBJECT_SRCS
     test_object/ppmr_allocator/CreatorNested.h
     test_object/ppmr_allocator/CreatorObject.cpp
     test_object/ppmr_allocator/CreatorObject.h
+    test_object/ppmr_allocator/CreatorRecursive.cpp
+    test_object/ppmr_allocator/CreatorRecursive.h
     test_object/ppmr_allocator/CreatorUnsignedEnum.cpp
     test_object/ppmr_allocator/CreatorUnsignedEnum.h
     test_object/ppmr_allocator/DebugStringObject.cpp
@@ -214,6 +220,7 @@ set(ZSERIO_CPP17_RUNTIME_TEST_SRCS
     zserio/BitStreamWriterTest.cpp
     zserio/BuiltInOperatorsTest.cpp
     zserio/BytesTest.cpp
+    zserio/CheckedDivisionTest.cpp
     zserio/ChoiceCaseExceptionTest.cpp
     zserio/CppRuntimeExceptionTest.cpp
     zserio/CppRuntimeVersionTest.cpp
@@ -239,6 +246,8 @@ set(ZSERIO_CPP17_RUNTIME_TEST_SRCS
     zserio/OutOfRangeExceptionTest.cpp
     zserio/ParsingInfoTest.cpp
     zserio/PubsubExceptionTest.cpp
+    zserio/ReadLimitsDefinitionsTest.cpp
+    zserio/ReadLimitsTest.cpp
     zserio/ReflectableDataTest.cpp
     zserio/ReflectableUtilTest.cpp
     zserio/SerializeUtilTest.cpp

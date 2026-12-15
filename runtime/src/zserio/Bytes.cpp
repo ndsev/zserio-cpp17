@@ -18,7 +18,7 @@ BitSize bitSizeOf(BytesView bytesValue, BitSize)
     const VarSize bytesSize = fromCheckedValue<VarSize>(convertSizeToUInt32(bytesValue.size()));
 
     // the bytes consists of varsize for size followed by the bytes
-    return bitSizeOf(bytesSize) + bytesSize * 8;
+    return bitSizeOfSizedBytes(bytesSize);
 }
 
 BitSize initializeOffsets(BytesView bytesValue, BitSize bitPosition)
