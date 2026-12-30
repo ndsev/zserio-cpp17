@@ -45,8 +45,8 @@ function(clang_tidy_add_custom_target CLANG_TIDY_TARGET)
             set(CLANG_TIDY_HEADER_FILTER ".*")
         endif ()
 
-        if (NOT DEFINED CLANG_TIDY_OUTPUT_LOG_FILE)
-            set(CLANG_TIDY_OUTPUT_LOG_FILE "clang-tidy-report.txt")
+        if (NOT DEFINED CLANG_TIDY_OUTPUT_FILE)
+            set(CLANG_TIDY_OUTPUT_FILE "clang-tidy-report.txt")
         endif ()
 
         if (NOT DEFINED CLANG_TIDY_SUPPRESSIONS_FILE)
@@ -74,13 +74,13 @@ function(clang_tidy_add_custom_target CLANG_TIDY_TARGET)
 
         set(CLANG_TIDY_TIMESTAMP_FILE "clang-tidy/${CLANG_TIDY_TARGET}-timestamp")
         add_custom_command(
-            OUTPUT "${CLANG_TIDY_TIMESTAMP_FILE}" "${CLANG_TIDY_OUTPUT_LOG_FILE}"
-            COMMAND "${CMAKE_COMMAND}" -E rm -f "${CLANG_TIDY_OUTPUT_LOG_FILE}"
-            COMMAND "${CMAKE_COMMAND}" -E touch "${CLANG_TIDY_OUTPUT_LOG_FILE}"
+            OUTPUT "${CLANG_TIDY_TIMESTAMP_FILE}" "${CLANG_TIDY_OUTPUT_FILE}"
+            COMMAND "${CMAKE_COMMAND}" -E rm -f "${CLANG_TIDY_OUTPUT_FILE}"
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CLANG_TIDY_OUTPUT_FILE}"
             COMMAND "${CMAKE_COMMAND}" -E make_directory clang-tidy
             COMMAND "${CMAKE_COMMAND}" -E touch "${CLANG_TIDY_TIMESTAMP_FILE}"
             DEPENDS "${CLANG_TIDY_DEPENDS}" "${CLANG_TIDY_CONFIG_FILE}"
-            COMMENT "Prepare clear ${CLANG_TIDY_OUTPUT_LOG_FILE} in ${CLANG_TIDY_TARGET}"
+            COMMENT "Prepare clear ${CLANG_TIDY_OUTPUT_FILE} in ${CLANG_TIDY_TARGET}"
         )
 
         set(INDEX 0)
@@ -109,7 +109,7 @@ function(clang_tidy_add_custom_target CLANG_TIDY_TARGET)
             OUTPUT "${CLANG_TIDY_CHECK_FILE}"
             COMMAND ${CMAKE_COMMAND}
                 -DSINGLE_LOG_FILES="${CLANG_TIDY_SINGLE_LOG_FILES}"
-                -DOUTPUT_LOG_FILE="${CLANG_TIDY_OUTPUT_LOG_FILE}"
+                -DOUTPUT_LOG_FILE="${CLANG_TIDY_OUTPUT_FILE}"
                 -DSUPPRESSIONS_FILE="${CLANG_TIDY_SUPPRESSIONS_FILE}"
                 -DWERROR="${CLANG_TIDY_WERROR}"
                 -DWERROR_UNUSED_SUPPRESSIONS="${CLANG_TIDY_WERROR_UNUSED_SUPPRESSIONS}"
